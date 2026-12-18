@@ -1,0 +1,3 @@
+[submodule "hack"]
+	path = hack
+	url = git@github.com:remowashere/punkt-mp02-gen1-unlock.git

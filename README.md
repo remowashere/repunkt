@@ -1,0 +1,80 @@
+# repunkt
+
+**Reclaim your Punkt MP02.** repunkt is a community project for the
+first-generation [Punkt MP02](https://www.punkt.ch/) keypad phone
+(Qualcomm `msm8909go`, Android 8.1 Go). It starts where the stock firmware
+stops.
+
+Everything here is built from scratch and MIT-licensed. The foundation is **the
+hack** — unlocking the phone and getting your own code onto it. On top of that
+open base we build the software that makes an MP02 genuinely yours: a launcher,
+a messenger, and more over time.
+
+> You work on **your own** device. Unlocking wipes it and carries a real brick
+> risk. Nothing here redistributes Punkt, Qualcomm or Google firmware — you
+> bring your own device and your own firmware.
+
+---
+
+## Start here — the hack
+
+The hack is the primary entry point: open the bootloader, gain full partition
+access, and `adb install` whatever you like. It lives in [`hack/`](hack/) as a
+submodule (its own repo,
+[`punkt-mp02-gen1-unlock`](https://github.com/remowashere/punkt-mp02-gen1-unlock)),
+so clone with submodules:
+
+```sh
+git clone --recursive https://github.com/remowashere/repunkt.git
+# already cloned?
+git submodule update --init
+```
+
+The five findings it rests on:
+
+1. **The bootloader unlocks** — the 1st gen has a working "OEM unlocking" toggle
+   (`ro.oem_unlock_supported=true`; the NG closes this off).
+2. **`fastboot boot` works**, and the LK bootloader matches its appended DTB.
+3. **lk2nd boots** on the MP02 once its DTBs carry the right IDs.
+4. **The sideload block is a single guard** in `services.jar`.
+5. **The stock boot image is non-standard** and is handled by the scripts.
+
+Step by step:
+
+- [`hack/docs/01-bootloader-unlock.md`](hack/docs/01-bootloader-unlock.md) — unlock the bootloader
+- [`hack/docs/02-lk2nd-partition-access.md`](hack/docs/02-lk2nd-partition-access.md) — full partition access via lk2nd
+- [`hack/docs/03-sideloading-gate-patch.md`](hack/docs/03-sideloading-gate-patch.md) — remove the sideload block
+- Reference: [`boot-image-format.md`](hack/docs/boot-image-format.md), [`hardware-profile.md`](hack/docs/hardware-profile.md)
+
+---
+
+## On top — the apps
+
+Once the phone is open, this is what we run on it. These land in the repo
+**step by step**; expect them to appear here as they are cleaned up and
+documented.
+
+| App | What it is | Status |
+|-----|------------|--------|
+| **Bold** | Keypad launcher: app grid, phonefaces, T9 search | planned |
+| **Chat** | Matrix client (via a self-hosted gateway + bridges) | planned |
+| **gateway** | Server-side Matrix bridge the Chat app talks to | planned |
+
+Each app is our own work and will be added here with its own build notes.
+
+---
+
+## Principles
+
+- **The hack is the base.** Everything is built on an open, owner-controlled
+  device — no Punkt account, no exploit, no vendor firmware.
+- **Everything is ours and MIT.** Original code and documentation only.
+- **Readable, Gradle-free builds.** Small scripts (`aapt2 → javac → d8 →
+  apksigner`), no heavy toolchain.
+- **English throughout**, so the whole community can build along.
+
+---
+
+## License
+
+[MIT](LICENSE). The [`hack/`](hack/) submodule is its own MIT-licensed repo.

@@ -1,0 +1,39 @@
+# Only our own source belongs in the repo.
+# Build output, signing keys, the SDK and device images stay local.
+
+# Build output
+build/
+*.apk
+*.dex
+*.class
+bin/
+
+# Signing keys and credentials
+keys/
+*.jks
+*.keystore
+*.p12
+keypass
+*_token*
+.env
+
+# Android SDK and tools (bring your own)
+sdk/
+*.jar
+!**/gradle-wrapper.jar
+
+# Device images and backups
+*.img
+backup/
+lk2nd*
+
+# Go
+server/**/vendor/
+
+# Logs and screenshots
+logs/
+*.log
+shots/
+
+# System files
+.DS_Store
