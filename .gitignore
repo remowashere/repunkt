@@ -37,3 +37,7 @@ shots/
 
 # System files
 .DS_Store
+
+# local symlinks to a shared SDK / signing key (never commit)
+/sdk
+/keys

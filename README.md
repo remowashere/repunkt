@@ -56,11 +56,24 @@ documented.
 
 | App | What it is | Status |
 |-----|------------|--------|
-| **Bold** | Keypad launcher: app grid, phonefaces, T9 search | planned |
+| **[Bold](bold/)** | Keypad launcher: app grid, phonefaces, T9 search | ✅ in `bold/` |
 | **Chat** | Matrix client (via a self-hosted gateway + bridges) | planned |
 | **gateway** | Server-side Matrix bridge the Chat app talks to | planned |
 
-Each app is our own work and will be added here with its own build notes.
+Each app is our own work. They share a small UI layer, [`ui/`](ui/)
+(`gh.remowashere.ui.Ui`), that draws the MP02's keypad-menu style.
+
+### Building
+
+No Gradle. Each app has a `build.sh` that runs `aapt2 → javac → d8 → zipalign →
+apksigner`. You bring your own Android SDK (platform `android-27` + build-tools)
+and point `ANDROID_SDK` at it, or drop it in `sdk/`. First build generates a
+local signing key under `keys/` (both are kept out of git).
+
+```sh
+BUILD_TOOLS=36.0.0 bash bold/build.sh      # -> bold/build/bold.apk
+adb install -r bold/build/bold.apk
+```
 
 ---
 

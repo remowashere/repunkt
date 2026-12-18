@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Bold</string>
+    <string name="common_no_access">No access</string>
+    <string name="common_no_gps">No GPS reception</string>
+    <string name="common_no_wifi_no_cell">No Wi-Fi and no network in range</string>
+    <string name="common_not_mapped">This place is not mapped</string>
+    <string name="common_locating_unreachable">Location service unreachable</string>
+    <string name="common_no_connection">No connection</string>
+    <string name="common_no_server">No server set up (MP02/server.txt)</string>
+    <string name="common_home">Home</string>
+    <string-array name="app_names">
+        <item>Phone</item>
+        <item>Messages</item>
+        <item>Contacts</item>
+        <item>Alarms</item>
+        <item>Notes</item>
+        <item>Calendar</item>
+        <item>Maps</item>
+        <item>Weather</item>
+        <item>Listen</item>
+        <item>Lists</item>
+        <item>Dictation</item>
+        <item>Focus</item>
+        <item>Anki</item>
+        <item>Tickets</item>
+        <item>Codes</item>
+        <item>Claude</item>
+        <item>Settings</item>
+    </string-array>
+    <string name="turn_on">Turn on</string>
+    <string name="turn_off">Turn off</string>
+    <string name="usb_connection">USB connection</string>
+    <string name="sync_mode">Sync mode</string>
+    <string name="charge_only">Charge only</string>
+    <string name="tethering_on">Tethering is on</string>
+    <string name="tethering_off">Tethering is off</string>
+    <string name="network_percent">Network (%1$d %%)</string>
+    <string name="battery_is">Battery is %1$d%%</string>
+    <string name="full">Full</string>
+    <string name="charging">Charging</string>
+    <string name="not_charging">Not charging</string>
+    <string name="silent_on">Silent mode is on</string>
+    <string name="silent_off">Silent mode is off</string>
+    <string name="airplane_on">Airplane mode is on</string>
+    <string name="airplane_off">Airplane mode is off</string>
+    <string name="bluetooth_on">Bluetooth is on</string>
+    <string name="bluetooth_off">Bluetooth is off</string>
+    <string name="wifi_on">Wi-Fi is on</string>
+    <string name="wifi_off">Wi-Fi is off</string>
+    <string name="helper">Settings</string>
+    <string name="helper_sub">Light, quiet mode, colors</string>
+    <string name="not_available">Not available</string>
+    <string name="alarm_at">Alarm at %1$s</string>
+    <plurals name="missed_calls">
+        <item quantity="one">%1$d missed call</item>
+        <item quantity="other">%1$d missed calls</item>
+    </plurals>
+    <plurals name="new_messages">
+        <item quantity="one">%1$d new message</item>
+        <item quantity="other">%1$d new messages</item>
+    </plurals>
+    <string name="today">today</string>
+    <string name="tomorrow">tomorrow</string>
+    <string name="long_date_pattern">EEEE, MMMM d</string>
+    <string name="app_not_installed">App is not installed.</string>
+    <string name="idle_date_pattern">MMM dd</string>
+    <string name="n_notifications">%1$d notifications</string>
+    <string name="fully_charged">Fully charged</string>
+    <string name="charging_percent">Charging (%1$d%%)</string>
+    <string name="very_low_battery">Very low battery (%1$d%%)</string>
+    <string name="low_battery">Low battery (%1$d%%)</string>
+    <string name="airplane_mode">Airplane mode</string>
+    <string name="no_sim">No SIM</string>
+    <string name="no_service">No service</string>
+    <string name="no_signal">No signal</string>
+    <string name="more_apps">More apps</string>
+    <string name="more_apps_hint">Dot: open · #: add to menu</string>
+    <string name="added">%1$s is in the menu</string>
+    <string name="as_favourite">As favourite %1$d</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
+    <string name="hide">Hide</string>
+    <string name="hidden">Hidden – back via More apps</string>
+    <string name="layout">Layout: %1$s</string>
+    <string name="layout_next">Dot: switch to %1$s</string>
+    <string name="layout_favourites">Favourites</string>
+    <string name="layout_numbered">Numbered</string>
+    <string name="layout_usage">By use</string>
+    <string name="counters_allow">Counters: allow notification access</string>
+    <string name="layout_drawer">App grid</string>
+    <string name="drawer_hidden">%1$s hidden · back via 0, hidden &amp; system</string>
+    <string name="grid_title">Applications</string>
+    <string name="grid_fav">%1$s is a favourite</string>
+    <string name="grid_unfav">%1$s is no longer a favourite</string>
+    <string name="opt_title">Application options</string>
+    <string name="opt_fav_add">Add to favourites</string>
+    <string name="opt_fav_remove">Remove from favourites</string>
+    <string name="opt_move">Move application</string>
+    <string name="opt_hide">Hide application</string>
+    <string name="opt_info">App information</string>
+    <string name="move_title">Move application</string>
+    <string name="move_place">OK  PLACE</string>
+    <string name="moved">%1$s → page %2$s, place %3$d</string>
+    <string name="index_title">Library</string>
+    <string name="index_right">Index</string>
+    <string name="index_apps">%1$d apps</string>
+    <string name="index_hidden">Hidden &amp; system</string>
+    <string name="grid_empty">No applications</string>
+    <string name="search_title">Search</string>
+    <string name="search_hint">Type the name with 2–9</string>
+    <string name="search_none">No match</string>
+    <string name="search_keys">BACK  DELETE  ·  OK  OPEN</string>
+
+    <string name="face_is">Face: %1$s</string>
+    <string name="face_next">OK: switch to %1$s</string>
+    <string name="face_date_long">EEEE, d MMMM</string>
+    <string name="face_airplane">AIRPLANE</string>
+    <string name="face_all_day">All day</string>
+    <string name="face_now_until">Now · until %1$s</string>
+    <string name="face_tomorrow_at">Tomorrow %1$s</string>
+    <string name="face_now">NOW</string>
+    <string name="face_in_min">IN %1$d MIN</string>
+    <string name="face_chat">Chat</string>
+    <string name="face_messages">Messages</string>
+    <string name="face_missed">Missed calls</string>
+    <string name="face_nothing_new">Nothing new</string>
+    <string name="face_next_appointment">Next appointment</string>
+    <string name="face_battery">BATTERY</string>
+    <string name="face_inbox">INBOX</string>
+    <string name="face_outside">OUTSIDE</string>
+    <string name="face_low_battery">LOW BATTERY %1$d%%</string>
+    <string name="face_charging">CHARGING %1$d%%</string>
+    <string name="face_all_ok">ALL SYSTEMS OPERATIONAL</string>
+    <string name="face_up_next">UP NEXT</string>
+    <string name="face_no_new_messages">No new messages</string>
+    <string name="face_inbox_title">INBOX</string>
+    <string name="face_applications">APPLICATIONS</string>
+    <string name="face_inbox_word">Inbox</string>
+    <string name="face_more">Other</string>
+    <plurals name="face_notifications">
+        <item quantity="one">%1$d notification</item>
+        <item quantity="other">%1$d notifications</item>
+    </plurals>
+    <plurals name="face_unread">
+        <item quantity="one">%1$d unread message</item>
+        <item quantity="other">%1$d unread messages</item>
+    </plurals>
+    <plurals name="face_missed_calls">
+        <item quantity="one">%1$d missed call</item>
+        <item quantity="other">%1$d missed calls</item>
+    </plurals>
+    <plurals name="face_new_messages">
+        <item quantity="one">%1$d new message</item>
+        <item quantity="other">%1$d new messages</item>
+    </plurals>
+    <string-array name="face_names">
+        <item>Swiss</item>
+        <item>Instrument</item>
+        <item>Daily</item>
+        <item>Signature</item>
+        <item>Adaptive</item>
+        <item>The Gate</item>
+    </string-array>
+    <string name="face_alarm">ALARM</string>
+    <string name="face_signal">SIGNAL</string>
+</resources>
