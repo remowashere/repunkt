@@ -1,6 +1,7 @@
 package com.repunkt.helper;
 
 import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.KeyguardManager;
 import android.content.Intent;
 import android.view.KeyEvent;
@@ -18,6 +19,15 @@ import android.view.accessibility.AccessibilityEvent;
 public class KeyService extends AccessibilityService {
     private static final String CHAT_PACKAGE = "com.repunkt.chat";
     private static final String CHAT_ACTIVITY = "com.repunkt.chat.MainActivity";
+
+    @Override protected void onServiceConnected() {
+        // Assert key-event filtering at runtime: some builds do not honour the XML flag alone.
+        AccessibilityServiceInfo info = getServiceInfo();
+        if (info != null) {
+            info.flags |= AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;
+            setServiceInfo(info);
+        }
+    }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent e) { }
     @Override public void onInterrupt() { }
