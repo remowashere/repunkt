@@ -58,6 +58,7 @@ documented.
 |-----|------------|--------|
 | **[Bold](bold/)** | Keypad launcher: app grid, phonefaces, T9 search | ✅ in `bold/` |
 | **[Chat](chat/)** | Matrix client (via a self-hosted gateway + bridges) | ✅ in `chat/` |
+| **[helper](helper/)** | Accessibility service: hardware message button → Chat | ✅ in `helper/` |
 | **gateway** | Server-side Matrix bridge the Chat app talks to | planned |
 
 Each app is our own work. They share a small UI layer, [`ui/`](ui/)

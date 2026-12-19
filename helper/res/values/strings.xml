@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">repunkt helper</string>
+    <string name="service_desc">Sends the hardware message button to the Chat app. Does nothing while the phone is locked.</string>
+</resources>
