@@ -59,7 +59,7 @@ documented.
 | **[Bold](bold/)** | Keypad launcher: app grid, phonefaces, T9 search | ✅ in `bold/` |
 | **[Chat](chat/)** | Matrix client (via a self-hosted gateway + bridges) | ✅ in `chat/` |
 | **[helper](helper/)** | Accessibility service: hardware message button → Chat | ✅ in `helper/` |
-| **gateway** | Server-side Matrix bridge the Chat app talks to | planned |
+| **[gateway](gateway/)** | Server-side Matrix session the Chat app talks to (Go) | ✅ in `gateway/` |
 
 Each app is our own work. They share a small UI layer, [`ui/`](ui/)
 (`com.repunkt.ui.Ui`), that draws the MP02's keypad-menu style.

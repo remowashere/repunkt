@@ -1,0 +1,16 @@
+# Example: run the gateway next to your homeserver. Adapt names, paths and the homeserver URL.
+# Put HTTPS in front of port 8090 (reverse proxy); the phone must never talk to the gateway over plain HTTP
+# across the internet.
+services:
+  mp02-gateway:
+    build: .                      # this folder
+    restart: unless-stopped
+    environment:
+      MP02GW_HOMESERVER: http://synapse:8008   # internal URL of your homeserver (tuwunel/conduwuit: often :6167)
+      # MP02GW_IP_HEADER: CF-Connecting-IP     # only if a proxy in front sets this header (X-Real-IP for nginx)
+      # MP02GW_ALLOW_ALL: "1"                  # also show chats without a bridge
+    env_file: mp02-gateway.env    # MP02GW_PICKLE_KEY=<openssl rand -hex 32>, chmod 600, keep a backup
+    volumes:
+      - ./data:/data              # session, crypto store, phone tokens: back this up (stop the container first)
+    ports:
+      - "127.0.0.1:8090:8090"     # only for the reverse proxy on the same host; adjust if it runs elsewhere
