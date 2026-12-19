@@ -72,23 +72,23 @@ public class Launcher extends Activity {
     /** Menu: name and package(s); the first installed and enabled one wins (own app before Punkt's).
      *  The name shown comes from R.array.app_names (same order); the German name here is only a fallback. */
     static final String[][] APPS = {
-        {"Telefon", PHONE, "com.android.dialer"},
-        {"Nachrichten", MESSAGES, "com.android.mms"},
-        {"Kontakte", CONTACTS, "com.android.contacts"},
-        {"Wecker", ALARM, "com.android.deskclock"},
-        {"Notizen", NOTES, "com.android.simnote"},
-        {"Kalender", "de.schlenstedt.mp02.kalender", "ch.punkt.mp02.calendar"},
-        {"Karten", "de.schlenstedt.mp02.karte"},
-        {"Wetter", "de.schlenstedt.mp02.wetter"},
-        {"Hören", "de.schlenstedt.mp02.hoeren"},
-        {"Listen", "de.schlenstedt.mp02.listen"},
-        {"Diktat", "de.schlenstedt.mp02.diktat"},
-        {"Fokus", "de.schlenstedt.mp02.fokus"},
+        {"Phone", PHONE, "com.android.dialer"},
+        {"Messages", MESSAGES, "com.android.mms"},
+        {"Contacts", CONTACTS, "com.android.contacts"},
+        {"Alarms", ALARM, "com.android.deskclock"},
+        {"Notes", NOTES, "com.android.simnote"},
+        {"Calendar", "de.schlenstedt.mp02.kalender", "ch.punkt.mp02.calendar"},
+        {"Maps", "de.schlenstedt.mp02.karte"},
+        {"Weather", "de.schlenstedt.mp02.wetter"},
+        {"Listen", "de.schlenstedt.mp02.hoeren"},
+        {"Lists", "de.schlenstedt.mp02.listen"},
+        {"Dictation", "de.schlenstedt.mp02.diktat"},
+        {"Focus", "de.schlenstedt.mp02.fokus"},
         {"Anki", "de.schlenstedt.mp02.karten"},
         {"Tickets", "de.schlenstedt.mp02.tickets"},
         {"Codes", "de.schlenstedt.mp02.codes"},
         {"Claude", "de.schlenstedt.mp02.frage"},
-        {"Einstellungen", HELPER, SETTINGS}
+        {"Settings", HELPER, SETTINGS}
     };
 
     int view = IDLE;
@@ -309,7 +309,7 @@ public class Launcher extends Activity {
             if (z > 0) x.right = z > 99 ? "99+" : String.valueOf(z);
             it.add(x);
         }
-        it.add(new Ui.Item(getString(R.string.more_apps), null, "mehr"));
+        it.add(new Ui.Item(getString(R.string.more_apps), null, "more"));
         list.set(it, menuSel);
     }
 
@@ -525,10 +525,10 @@ public class Launcher extends Activity {
             if (a == Menu.FAVOURITES) for (int i = 1; i <= 3; i++)
                 it.add(new Ui.Item(getString(R.string.as_favourite, i), null, "fav" + i));
             if (a != Menu.USAGE) {
-                it.add(new Ui.Item(getString(R.string.move_up), null, "hoch"));
-                it.add(new Ui.Item(getString(R.string.move_down), null, "runter"));
+                it.add(new Ui.Item(getString(R.string.move_up), null, "up"));
+                it.add(new Ui.Item(getString(R.string.move_down), null, "down"));
             }
-            it.add(new Ui.Item(getString(R.string.hide), null, "weg"));
+            it.add(new Ui.Item(getString(R.string.hide), null, "remove"));
         }
         String[] n = viewNames();
         it.add(new Ui.Item(getString(R.string.layout, n[a]), getString(R.string.layout_next, n[(a + 1) % Menu.VIEWS]), "ansicht"));
@@ -546,11 +546,11 @@ public class Launcher extends Activity {
                 menu.favourite(t.charAt(3) - '1', p, now);
                 break;
             }
-            case "hoch": case "runter": {
-                menu.shift(order(), p, t.equals("hoch") ? -1 : 1);
+            case "up": case "down": {
+                menu.shift(order(), p, t.equals("up") ? -1 : 1);
                 break;
             }
-            case "weg": menu.hide(p); noticeAfter = getString(R.string.hidden); break;
+            case "remove": menu.hide(p); noticeAfter = getString(R.string.hidden); break;
             case "ansicht":
                 menu.view((menu.view() + 1) % Menu.VIEWS); menuSel = 0;
                 if (menu.view() == Menu.GRID) { show(GRID); grid.flash(getString(R.string.layout, viewNames()[Menu.GRID])); return; }
@@ -559,7 +559,7 @@ public class Launcher extends Activity {
         }
         view = MENU;
         buildMenu();
-        if (p != null && !t.equals("weg") && !t.equals("ansicht"))
+        if (p != null && !t.equals("remove") && !t.equals("ansicht"))
             for (int i = 0; i < inMenu.size(); i++) if (inMenu.get(i).pkg.equals(p)) { menuSel = i; list.set(list.items(), i); }
         if (noticeAfter != null) { list.status(noticeAfter); noticeAfter = null; }
     }
@@ -602,13 +602,13 @@ public class Launcher extends Activity {
             boolean t = hotspot();
             it.add(new Ui.Item(getString(t ? R.string.tethering_on : R.string.tethering_off), t ? AUS : ON, "tether"));
         }
-        it.add(new Ui.Item(getString(R.string.network_percent, airplaneMode() ? 0 : Math.max(0, signal) * 25), netTip(), "netz"));
+        it.add(new Ui.Item(getString(R.string.network_percent, airplaneMode() ? 0 : Math.max(0, signal) * 25), netTip(), "net"));
         int a = battery >= 0 ? battery : ((BatteryManager) getSystemService(BATTERY_SERVICE)).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
-        it.add(new Ui.Item(getString(R.string.battery_is, a), getString(full ? R.string.full : charging ? R.string.charging : R.string.not_charging), "akku"));
+        it.add(new Ui.Item(getString(R.string.battery_is, a), getString(full ? R.string.full : charging ? R.string.charging : R.string.not_charging), "battery"));
         boolean silent = ((AudioManager) getSystemService(AUDIO_SERVICE)).getRingerMode() != AudioManager.RINGER_MODE_NORMAL;
-        it.add(new Ui.Item(getString(silent ? R.string.silent_on : R.string.silent_off), silent ? AUS : ON, "lautlos"));
+        it.add(new Ui.Item(getString(silent ? R.string.silent_on : R.string.silent_off), silent ? AUS : ON, "silent"));
         boolean airplane = airplaneMode();
-        it.add(new Ui.Item(getString(airplane ? R.string.airplane_on : R.string.airplane_off), airplane ? AUS : ON, "flug"));
+        it.add(new Ui.Item(getString(airplane ? R.string.airplane_on : R.string.airplane_off), airplane ? AUS : ON, "airplane"));
         BluetoothAdapter bt = BluetoothAdapter.getDefaultAdapter();
         if (bt != null) {
             boolean b = bt.isEnabled();
@@ -617,12 +617,12 @@ public class Launcher extends Activity {
         WifiManager wm = wifi();
         if (wm != null) {
             boolean w = wm.isWifiEnabled();
-            it.add(new Ui.Item(getString(w ? R.string.wifi_on : R.string.wifi_off), w ? AUS : ON, "wlan"));
+            it.add(new Ui.Item(getString(w ? R.string.wifi_on : R.string.wifi_off), w ? AUS : ON, "wifi"));
         }
         statusExtra(it);
-        if (start(HELPER) != null) it.add(new Ui.Item(getString(R.string.helper), null, "helfer"));
+        if (start(HELPER) != null) it.add(new Ui.Item(getString(R.string.helper), null, "helper"));
         Ui.Item now = list.current();
-        Object before = first || now == null ? "akku" : now.tag; // original: focus starts on the battery
+        Object before = first || now == null ? "battery" : now.tag; // original: focus starts on the battery
         int sel = 0;
         for (int i = 0; i < it.size(); i++) if (it.get(i).tag.equals(before)) sel = i;
         list.set(it, sel);
@@ -633,8 +633,8 @@ public class Launcher extends Activity {
         String m = null;
         try {
             switch (k) {
-                case "lautlos": m = silent(); break;
-                case "flug": airplaneToggle(); break;
+                case "silent": m = silent(); break;
+                case "airplane": airplaneToggle(); break;
                 case "bt": {
                     BluetoothAdapter bt = BluetoothAdapter.getDefaultAdapter();
                     if (bt == null) break;
@@ -643,7 +643,7 @@ public class Launcher extends Activity {
                     else settings(k);
                     break;
                 }
-                case "wlan": {
+                case "wifi": {
                     WifiManager wm = wifi();
                     boolean on = wm.isWifiEnabled();
                     if (wm.setWifiEnabled(!on)) m = getString(on ? R.string.wifi_off : R.string.wifi_on);
@@ -656,7 +656,7 @@ public class Launcher extends Activity {
                     else settings(k); // needs system permissions: then Punkt's tethering settings
                     break;
                 }
-                case "akku": return;
+                case "battery": return;
                 default: settings(k); return; // net, usb, helper
             }
         } catch (Exception e) { settings(k); return; }
@@ -667,16 +667,16 @@ public class Launcher extends Activity {
     /** Long Dot key in the status menu (original: Bluetooth, tethering) or a fallback when switching isn't allowed. */
     boolean settings(String k) {
         switch (k) {
-            case "netz": return open(comp("com.android.phone", "com.android.phone.MobileNetworkSettings"), new Intent(Settings.ACTION_WIRELESS_SETTINGS));
-            case "akku": return open(new Intent(Intent.ACTION_POWER_USAGE_SUMMARY));
-            case "lautlos": return open(new Intent(Settings.ACTION_SOUND_SETTINGS));
-            case "flug": return open(new Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS), new Intent(Settings.ACTION_WIRELESS_SETTINGS));
+            case "net": return open(comp("com.android.phone", "com.android.phone.MobileNetworkSettings"), new Intent(Settings.ACTION_WIRELESS_SETTINGS));
+            case "battery": return open(new Intent(Intent.ACTION_POWER_USAGE_SUMMARY));
+            case "silent": return open(new Intent(Settings.ACTION_SOUND_SETTINGS));
+            case "airplane": return open(new Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS), new Intent(Settings.ACTION_WIRELESS_SETTINGS));
             case "bt": return open(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));
-            case "wlan": return open(new Intent(Settings.ACTION_WIFI_SETTINGS));
+            case "wifi": return open(new Intent(Settings.ACTION_WIFI_SETTINGS));
             case "tether": return open(comp(SETTINGS, "com.android.settings.Settings$TetheringSettingsActivity"),
                 comp(SETTINGS, "com.android.settings.TetherSettings"), new Intent(Settings.ACTION_WIRELESS_SETTINGS));
             case "usb": return open(comp(SETTINGS, "com.android.settings.OptionUsbDiffActivity").putExtra("other", usbSync() ? "Sync mode" : "Charging"));
-            case "helfer": return open(start(HELPER));
+            case "helper": return open(start(HELPER));
         }
         return false;
     }
@@ -701,7 +701,7 @@ public class Launcher extends Activity {
         try {
             ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
             ConnectivityManager.class.getMethod("setAirplaneMode", boolean.class).invoke(cm, !airplaneMode());
-        } catch (Throwable t) { settings("flug"); }
+        } catch (Throwable t) { settings("airplane"); }
     }
 
     WifiManager wifi() { return (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE); }
@@ -759,7 +759,7 @@ public class Launcher extends Activity {
 
     List<Ui.Item> entries() {
         List<Ui.Item> it = new ArrayList<>();
-        if (missedCalls > 0) it.add(new Ui.Item(callsText(), null, "anrufe"));
+        if (missedCalls > 0) it.add(new Ui.Item(callsText(), null, "calls"));
         if (unreadSms > 0) it.add(new Ui.Item(smsText(), null, "sms"));
         AlarmManager.AlarmClockInfo w = null;
         try { w = ((AlarmManager) getSystemService(ALARM_SERVICE)).getNextAlarmClock(); } catch (Exception ignored) { }
@@ -767,7 +767,7 @@ public class Launcher extends Activity {
             Date d = new Date(w.getTriggerTime());
             String z = DateFormat.is24HourFormat(this) ? new SimpleDateFormat("HH:mm", Locale.getDefault()).format(d)
                 : new SimpleDateFormat("h:mm a", Locale.getDefault()).format(d);
-            it.add(new Ui.Item(getString(R.string.alarm_at, z), dayOf(w.getTriggerTime()), "wecker"));
+            it.add(new Ui.Item(getString(R.string.alarm_at, z), dayOf(w.getTriggerTime()), "alarm"));
         }
         return it;
     }
@@ -793,9 +793,9 @@ public class Launcher extends Activity {
 
     void openNotification(String k) {
         switch (k) {
-            case "anrufe": callLog(); break;
+            case "calls": callLog(); break;
             case "sms": open(start(MESSAGES), comp("com.android.mms", "com.android.mms.ui.ConversationListMain"), start("com.android.mms")); break;
-            case "wecker": open(start(ALARM), comp("com.android.deskclock", "com.android.deskclock.AlarmMain"), new Intent(AlarmClock.ACTION_SHOW_ALARMS)); break;
+            case "alarm": open(start(ALARM), comp("com.android.deskclock", "com.android.deskclock.AlarmMain"), new Intent(AlarmClock.ACTION_SHOW_ALARMS)); break;
         }
     }
 
@@ -920,7 +920,7 @@ public class Launcher extends Activity {
             case '5': mailbox(); break;
             case '6': { String[] t = s.split("/"); if (t.length >= 3) open(comp(t[1], t[2])); break; }
             case '7': toggle("bt"); break;
-            case '8': toggle("wlan"); break;
+            case '8': toggle("wifi"); break;
             case '9': toggle("tether"); break;
             default: dial(String.valueOf(n));
         }
@@ -1068,7 +1068,7 @@ public class Launcher extends Activity {
             if (it.tag instanceof Menu.Entry) {
                 if (view == MENU) menuSel = list.selected();
                 openEntry((Menu.Entry) it.tag);
-            } else if ("mehr".equals(it.tag)) { menuSel = list.selected(); moreApps(); }
+            } else if ("more".equals(it.tag)) { menuSel = list.selected(); moreApps(); }
             else if ("ansicht".equals(it.tag)) {
                 menu.view((menu.view() + 1) % Menu.VIEWS); menuSel = 0;
                 String n = viewNames()[menu.view()];
