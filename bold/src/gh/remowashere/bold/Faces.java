@@ -290,7 +290,7 @@ final class Faces {
     /** 05-instrument: monospace, technical header, three readings, status line. */
     void instrument(Canvas c, Status s) {
         int fg2 = 0xfff1f0e9, mid = 0xffc6c6bf, line = 0xff535650;
-        text(c, "MP02 / REBIRTH", 14, 23, 12, mid, mono, 2, 0);
+        text(c, "MP02 / REPUNKT", 14, 23, 12, mid, mono, 2, 0);
         String n = s.airplane ? s(R.string.face_airplane) : s.netIssue != null ? upper(s.netIssue) : s.net;
         float bw = bars(c, s, 306, 22, mid, 2);
         float left = 306 - bw;

@@ -25,7 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Bold: launcher for the MP02 (base: Rebirth's launcher, copied in here as Launcher.java) with an app grid as the
+ * Bold: launcher for the MP02 (built on our own Launcher.java) with an app grid as the
  * only app view and selectable idle screens (phonefaces).
  * Everything telephony stays as in Launcher (dial digits, speed dial, Accept = call log, ▲ status, ▼ notifications).
  * Data only from what is already there: battery/network/calls/SMS from Launcher, chat counter (badge), next event

@@ -25,7 +25,7 @@ import java.util.Set;
  *  USAGE   by frequency (the top three with a digit); frequency fades over time
  *  GRID       own presentation (Grid.java): pages with 3×2 apps, favourites first, then all the rest alphabetically
  *
- * The basis is the fixed list Launcher.APPS (own app before Punkt's). Added to that are own Rebirth apps missing there
+ * The basis is the fixed list Launcher.APPS (own app before Punkt's). Added to that are other apps missing there
  * (e.g. Chat), and apps you explicitly add. All remaining apps live under "More apps".
  */
 final class Menu {

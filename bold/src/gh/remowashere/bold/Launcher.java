@@ -8,9 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
-import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
-import android.content.pm.ResolveInfo;
 import android.database.ContentObserver;
 import android.database.Cursor;
 import android.graphics.Canvas;
@@ -40,11 +38,10 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import gh.remowashere.ui.Ui;
-import java.text.Collator;
+import java.io.File;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
-import java.util.Collections;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
@@ -52,25 +49,51 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Basis of Bold: a copy of Rebirth's launcher (start/), extended with the app grid and extension points; Bold.java builds on it.
- * Home screen after the model of the Punkt launcher (com.android.launcher3 / SimLauncher), built the same way:
- *  Idle     large clock (77 px, x 5), weekday and date on the right (x 225), below from y 134 up to three
- *           rows at 24 px: notifications, network issue, battery (only when charging or low).
- *  Dot      main menu (Ui.Rows like LvListView), up = status menu (StatusMenu), down = notifications.
- *  Keys     digits, * and # dial, long-press 0 = "+", long-press 1 = voicemail, long-press 2-9 = speed dial (shortcut_N from Punkt's
- *           settings), Accept = call log, Back during a call = back to the call.
- * Better than the original: no accelerometer (the original ran continuously at ~100 Hz for
- * flip-to-silence), no permanent services; it draws only on the full minute (TIME_TICK)
- * and on real changes, and only while the screen is on. Own apps before Punkt's apps.
+ * Launcher — the keypad home screen that Bold is built on.
+ *
+ * <p>It is an original implementation of a feature-phone launcher for the MP02: a full-screen
+ * Activity that owns a handful of swappable screens and translates the twelve-key keypad into
+ * actions. Nothing runs in the background — the Activity only listens while it is on screen, and
+ * only repaints on the minute tick or on a real state change, so the idle screen costs as close
+ * to nothing as the platform allows.
+ *
+ * <p>The screens are:
+ * <ul>
+ *   <li><b>Idle</b> — a large clock drawn by {@link Clock}, with a few status lines underneath.
+ *       Bold replaces this wholesale through {@link #drawIdle}.</li>
+ *   <li><b>Menu / More</b> — the app list, rendered with {@link Ui.Rows}.</li>
+ *   <li><b>Grid</b> — the six-slot app grid ({@link Grid}); Bold always uses this.</li>
+ *   <li><b>Status</b> — quick toggles reached with ▲.</li>
+ *   <li><b>Notifications</b> — missed calls, unread SMS and the next alarm, reached with ▼.</li>
+ *   <li><b>Edit</b> — per-app actions when a menu row is held.</li>
+ * </ul>
+ *
+ * <p>Key map on the idle screen: digits and * # dial, Dot opens the menu, ▲ the status menu, ▼ the
+ * notifications; hold 0 for "+", hold 1 for voicemail, hold 2–9 for speed dial, Accept shows the
+ * call log (or returns to an ongoing call). Subclasses extend behaviour through the hooks near the
+ * bottom of this file rather than by editing the core.
  */
 public class Launcher extends Activity {
-    static final int IDLE = 0, MENU = 1, STATUS = 2, NOTIFICATIONS = 3, EDIT = 4, MORE = 5, GRID = 6;
-    static final String PHONE = "de.schlenstedt.mp02.telefon", MESSAGES = "de.schlenstedt.mp02.nachrichten",
-        CONTACTS = "de.schlenstedt.mp02.kontakte", ALARM = "de.schlenstedt.mp02.wecker",
-        NOTES = "de.schlenstedt.mp02.notizen", HELPER = "de.schlenstedt.mp02.helfer", SETTINGS = "com.android.settings";
 
-    /** Menu: name and package(s); the first installed and enabled one wins (own app before Punkt's).
-     *  The name shown comes from R.array.app_names (same order); the German name here is only a fallback. */
+    // Screen identifiers for the single `screen` field.
+    static final int IDLE = 0, MENU = 1, STATUS = 2, NOTIFICATIONS = 3, EDIT = 4, MORE = 5, GRID = 6;
+
+    // Packages referenced by name in several places.
+    static final String PHONE = "de.schlenstedt.mp02.telefon",
+        MESSAGES = "de.schlenstedt.mp02.nachrichten",
+        CONTACTS = "de.schlenstedt.mp02.kontakte",
+        ALARM = "de.schlenstedt.mp02.wecker",
+        NOTES = "de.schlenstedt.mp02.notizen",
+        HELPER = "de.schlenstedt.mp02.helfer",
+        SETTINGS = "com.android.settings";
+
+    /**
+     * The catalogue of apps the launcher knows about, in display order. Each row is
+     * {@code { fallbackName, preferredPackage, alternativePackage... }}: the first installed and
+     * enabled package wins, so an own app takes precedence over the stock/Punkt one it replaces.
+     * The label actually shown comes from {@code R.array.app_names} at the same index; the name in
+     * this table is only a fallback. {@link Menu} reads this table too.
+     */
     static final String[][] APPS = {
         {"Phone", PHONE, "com.android.dialer"},
         {"Messages", MESSAGES, "com.android.mms"},
@@ -91,70 +114,40 @@ public class Launcher extends Activity {
         {"Settings", HELPER, SETTINGS}
     };
 
-    int view = IDLE;
-    Clock clock; Header header; Ui.Rows list;
+    // --- views and services ---
+    FrameLayout root;
+    Clock clock;
+    Header header;
+    Ui.Rows list;
+    Grid grid;
+    Menu menu;
     SharedPreferences prefs;
     TelephonyManager tm;
     final Handler h = new Handler();
-    int battery = -1, signal = -1, service = -1, menuSel;
-    boolean charging, full, usb, off, longPress;
+    final Counter counterReceiver = new Counter();
+
+    // --- current state ---
+    int screen = IDLE;
+    int menuSel;
+    int battery = -1, signal = -1, service = -1;
+    boolean charging, full, usb, screenOff, held, permissionPrompt;
     int missedCalls, unreadSms;
-    String message; long messageSince;
+    String flash;          // transient idle-screen line
+    long flashAt;
+    String deferredStatus;  // a status line to show after the menu is rebuilt
 
-    // ---------- events (registered only while visible) ----------
+    // Menu bookkeeping (shared with Grid building).
+    List<Menu.Entry> inMenu = new ArrayList<>();
+    List<Menu.Entry> base = new ArrayList<>();
+    Set<String> known = new HashSet<>();
+    Menu.Entry editing;     // the entry a long-press acted on (null = "More apps")
 
-    final BroadcastReceiver tick = new BroadcastReceiver() {
-        @Override public void onReceive(Context c, Intent i) {
-            String a = i.getAction();
-            if (a == null) return;
-            switch (a) {
-                case Intent.ACTION_SCREEN_OFF: off = true; if (view != IDLE) show(IDLE); return;
-                case Intent.ACTION_SCREEN_ON: off = false; scan(); break;
-                case Intent.ACTION_TIME_TICK: case Intent.ACTION_TIME_CHANGED: case Intent.ACTION_TIMEZONE_CHANGED:
-                    redraw(); return;
-                case Intent.ACTION_BATTERY_CHANGED: {
-                    int l = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) * 100 / Math.max(1, i.getIntExtra(BatteryManager.EXTRA_SCALE, 100));
-                    int p = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0);
-                    boolean v = i.getIntExtra(BatteryManager.EXTRA_STATUS, 0) == BatteryManager.BATTERY_STATUS_FULL;
-                    if (l == battery && (p != 0) == charging && v == full && (p == BatteryManager.BATTERY_PLUGGED_USB) == usb) return; // only voltage etc.
-                    battery = l; charging = p != 0; full = v; usb = p == BatteryManager.BATTERY_PLUGGED_USB;
-                    break;
-                }
-            }
-            if (view == STATUS) status(false); else redraw();
-        }
-    };
+    // Grid bookkeeping.
+    boolean gridKeep;       // keep the current focus across the next show(GRID)
+    List<String> gridFav = new ArrayList<>();
+    final List<Grid.Tile> gridAll = new ArrayList<>();
 
-    final Runnable rescan = new Runnable() {
-        @Override public void run() { scan(); }
-    };
-    final ContentObserver observer = new ContentObserver(h) {
-        @Override public void onChange(boolean self) { h.removeCallbacks(rescan); h.postDelayed(rescan, 800); }
-    };
-    final Runnable menuRefresh = () -> { if (view == MENU) { menuSel = list.selected(); buildMenu(); } else if (view == GRID) buildGrid(); };
-    final Runnable statusRefresh = new Runnable() { @Override public void run() { if (view == STATUS) status(false); } };
-
-    final PhoneStateListener radio = new PhoneStateListener() {
-        @Override public void onServiceStateChanged(ServiceState s) {
-            int d = s == null ? -1 : s.getState();
-            if (d == service) return;
-            service = d;
-            if (view == STATUS) status(false); else redraw();
-        }
-        @Override public void onSignalStrengthsChanged(SignalStrength s) {
-            int l = s == null ? -1 : s.getLevel();
-            if (l == signal) return;
-            signal = l;
-            if (view == STATUS) status(false);
-        }
-    };
-
-    /** Service state always (rarely), signal strength only in the status menu. */
-    void radioListen(boolean on) {
-        int what = !on ? PhoneStateListener.LISTEN_NONE
-            : PhoneStateListener.LISTEN_SERVICE_STATE | (view == STATUS ? PhoneStateListener.LISTEN_SIGNAL_STRENGTHS : 0);
-        try { tm.listen(radio, what); } catch (Exception ignored) { }
-    }
+    // ============================================================= lifecycle
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -164,6 +157,7 @@ public class Launcher extends Activity {
         Ui.window(this);
         prefs = getSharedPreferences("start", MODE_PRIVATE);
         tm = (TelephonyManager) getSystemService(TELEPHONY_SERVICE);
+
         clock = new Clock(this);
         list = new Ui.Rows(this);
         header = new Header(this);
@@ -175,37 +169,85 @@ public class Launcher extends Activity {
         root.addView(grid);
         setContentView(root);
         show(IDLE);
-        // Without these permissions the counters (missed calls, new SMS) and speed dial would stay silently empty. Setup grants them;
-        // if not, ask exactly once (not on every launch – the home screen must never hang in a prompt).
+
+        // Counters (missed calls, unread SMS) and speed dial need read permissions. The setup app
+        // normally grants them; if it hasn't, ask once and remember we asked — the home screen must
+        // never block on a permission dialog on every launch.
         if (!prefs.getBoolean("rechteGefragt", false)) {
-            List<String> missing = new ArrayList<>();
-            for (String r : new String[]{android.Manifest.permission.READ_CALL_LOG, android.Manifest.permission.READ_SMS,
-                    android.Manifest.permission.READ_CONTACTS, android.Manifest.permission.CALL_PHONE, android.Manifest.permission.READ_PHONE_STATE})
-                if (checkSelfPermission(r) != PackageManager.PERMISSION_GRANTED) missing.add(r);
+            List<String> want = new ArrayList<>();
+            for (String p : new String[]{
+                    android.Manifest.permission.READ_CALL_LOG, android.Manifest.permission.READ_SMS,
+                    android.Manifest.permission.READ_CONTACTS, android.Manifest.permission.CALL_PHONE,
+                    android.Manifest.permission.READ_PHONE_STATE})
+                if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) want.add(p);
             prefs.edit().putBoolean("rechteGefragt", true).apply();
-            if (!missing.isEmpty()) try { requestPermissions(missing.toArray(new String[0]), 1); asking = true; } catch (Exception ignored) { }
+            if (!want.isEmpty())
+                try { requestPermissions(want.toArray(new String[0]), 1); permissionPrompt = true; }
+                catch (Exception ignored) { }
         }
-        if (!asking) firstSetup(); // otherwise after the prompt (never two windows on top of each other)
+        if (!permissionPrompt) firstRun(); // otherwise after the dialog, never two dialogs at once
     }
 
-    boolean asking;
-
-    @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { scan(); firstSetup(); }
+    @Override public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        scan();
+        firstRun();
+    }
 
     /**
-     * First-run setup on the phone (Helper app): show it exactly once by itself, as long as /sdcard/MP02/eingerichtet.txt is missing.
-     * Setup writes the file at the end; later it stays reachable any time via its own entry in the menu.
+     * Launch the Helper app's first-run setup, exactly once, as long as the marker file is absent.
+     * Setup writes the marker when it finishes; after that it stays reachable from its menu entry.
      */
-    void firstSetup() {
+    void firstRun() {
         if (prefs.getBoolean("einrichtungGezeigt", false)) return;
         prefs.edit().putBoolean("einrichtungGezeigt", true).apply();
         try {
-            if (new java.io.File(new java.io.File(android.os.Environment.getExternalStorageDirectory(), "MP02"), "eingerichtet.txt").exists()) return;
+            File mp02 = new File(android.os.Environment.getExternalStorageDirectory(), "MP02");
+            if (new File(mp02, "eingerichtet.txt").exists()) return;
         } catch (Exception ignored) { }
         try {
-            startActivity(new Intent().setClassName("de.schlenstedt.mp02.helfer", "de.schlenstedt.mp02.helfer.Ersteinrichtung")
+            startActivity(new Intent()
+                .setClassName(HELPER, "de.schlenstedt.mp02.helfer.Ersteinrichtung")
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        } catch (Exception ignored) { } // Helper missing: the home screen runs as usual
+        } catch (Exception ignored) { } // no Helper installed: carry on as the home screen
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        Ui.window(this);
+
+        IntentFilter f = new IntentFilter(Intent.ACTION_TIME_TICK);
+        for (String a : new String[]{
+                Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_BATTERY_CHANGED,
+                Intent.ACTION_SCREEN_ON, Intent.ACTION_SCREEN_OFF, Intent.ACTION_AIRPLANE_MODE_CHANGED,
+                AudioManager.RINGER_MODE_CHANGED_ACTION, WifiManager.WIFI_STATE_CHANGED_ACTION,
+                BluetoothAdapter.ACTION_STATE_CHANGED, "android.net.wifi.WIFI_AP_STATE_CHANGED"})
+            f.addAction(a);
+        registerReceiver(systemEvents, f);
+        try { getContentResolver().registerContentObserver(CallLog.Calls.CONTENT_URI, true, countObserver); } catch (Exception ignored) { }
+        try { getContentResolver().registerContentObserver(Uri.parse("content://sms"), true, countObserver); } catch (Exception ignored) { }
+
+        screenOff = !((PowerManager) getSystemService(POWER_SERVICE)).isInteractive();
+        service = -1;
+        listenToRadio(true);
+        scan();
+        Counter.onChange = () -> h.post(refreshCounters);
+
+        switch (screen) {
+            case GRID: buildGrid(); break;
+            case MENU: buildMenu(); break;
+            case STATUS: status(false); break;
+            case NOTIFICATIONS: notifications(); break;
+        }
+        clock.invalidate();
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        try { unregisterReceiver(systemEvents); } catch (Exception ignored) { }
+        try { getContentResolver().unregisterContentObserver(countObserver); } catch (Exception ignored) { }
+        listenToRadio(false);
+        Counter.onChange = null;
+        h.removeCallbacksAndMessages(null);
     }
 
     @Override protected void onDestroy() {
@@ -213,297 +255,192 @@ public class Launcher extends Activity {
         super.onDestroy();
     }
 
-    @Override protected void onResume() {
-        super.onResume();
-        Ui.window(this);
-        IntentFilter f = new IntentFilter(Intent.ACTION_TIME_TICK);
-        for (String a : new String[]{Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_BATTERY_CHANGED,
-                Intent.ACTION_SCREEN_ON, Intent.ACTION_SCREEN_OFF, Intent.ACTION_AIRPLANE_MODE_CHANGED,
-                AudioManager.RINGER_MODE_CHANGED_ACTION, WifiManager.WIFI_STATE_CHANGED_ACTION,
-                BluetoothAdapter.ACTION_STATE_CHANGED, "android.net.wifi.WIFI_AP_STATE_CHANGED"})
-            f.addAction(a);
-        registerReceiver(tick, f);
-        try { getContentResolver().registerContentObserver(CallLog.Calls.CONTENT_URI, true, observer); } catch (Exception ignored) { }
-        try { getContentResolver().registerContentObserver(Uri.parse("content://sms"), true, observer); } catch (Exception ignored) { }
-        off = !((PowerManager) getSystemService(POWER_SERVICE)).isInteractive();
-        service = -1;
-        radioListen(true);
-        scan();
-        Counter.onChange = () -> h.post(menuRefresh);
-        if (view == GRID) buildGrid(); else if (view == MENU) buildMenu(); else if (view == STATUS) status(false); else if (view == NOTIFICATIONS) notifications();
-        clock.invalidate();
+    /** Home key: return to the clock, with the menu scrolled back to the top for next time. */
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        menuSel = 0;
+        show(IDLE);
     }
 
-    @Override protected void onPause() {
-        super.onPause();
-        unregisterReceiver(tick);
-        getContentResolver().unregisterContentObserver(observer);
-        radioListen(false);
-        Counter.onChange = null;
-        h.removeCallbacksAndMessages(null);
+    // ============================================================= system events
+
+    private final BroadcastReceiver systemEvents = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            String a = i.getAction();
+            if (a == null) return;
+            switch (a) {
+                case Intent.ACTION_SCREEN_OFF:
+                    screenOff = true;
+                    if (screen != IDLE) show(IDLE);
+                    return;
+                case Intent.ACTION_SCREEN_ON:
+                    screenOff = false;
+                    scan();
+                    break;
+                case Intent.ACTION_TIME_TICK:
+                case Intent.ACTION_TIME_CHANGED:
+                case Intent.ACTION_TIMEZONE_CHANGED:
+                    redraw();
+                    return;
+                case Intent.ACTION_BATTERY_CHANGED:
+                    if (!readBattery(i)) return; // nothing we show changed (e.g. only voltage)
+                    break;
+            }
+            if (screen == STATUS) status(false); else redraw();
+        }
+    };
+
+    /** Pull the battery fields out of a sticky ACTION_BATTERY_CHANGED; return true if anything shown changed. */
+    private boolean readBattery(Intent i) {
+        int scale = Math.max(1, i.getIntExtra(BatteryManager.EXTRA_SCALE, 100));
+        int level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) * 100 / scale;
+        int plug = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0);
+        boolean isFull = i.getIntExtra(BatteryManager.EXTRA_STATUS, 0) == BatteryManager.BATTERY_STATUS_FULL;
+        boolean isUsb = plug == BatteryManager.BATTERY_PLUGGED_USB;
+        boolean isCharging = plug != 0;
+        if (level == battery && isCharging == charging && isFull == full && isUsb == usb) return false;
+        battery = level; charging = isCharging; full = isFull; usb = isUsb;
+        return true;
     }
 
-    /** Home key: back to the clock, menu at the top again next time (like the original). */
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); menuSel = 0; show(IDLE); }
+    private final Runnable rescan = this::scan;
+    private final ContentObserver countObserver = new ContentObserver(h) {
+        @Override public void onChange(boolean self) {
+            h.removeCallbacks(rescan);
+            h.postDelayed(rescan, 800); // coalesce bursts of call-log / SMS changes
+        }
+    };
+    private final Runnable refreshCounters = () -> {
+        if (screen == MENU) { menuSel = list.selected(); buildMenu(); }
+        else if (screen == GRID) buildGrid();
+    };
+    private final Runnable settleStatus = () -> { if (screen == STATUS) status(false); };
 
-    void show(int a) {
-        if (a == MENU && inGrid()) a = GRID;
-        view = a;
-        clock.setVisibility(a == IDLE ? View.VISIBLE : View.GONE);
-        list.setVisibility(a == IDLE || a == GRID ? View.GONE : View.VISIBLE);
-        grid.setVisibility(a == GRID ? View.VISIBLE : View.GONE);
-        if (a == GRID) { if (!gridKeep) { grid.focus = 0; grid.mode = Grid.TILES; } gridKeep = false; buildGrid(); grid.requestFocus(); }
-        header.setVisibility(a == NOTIFICATIONS ? View.VISIBLE : View.GONE);
+    private final PhoneStateListener radio = new PhoneStateListener() {
+        @Override public void onServiceStateChanged(ServiceState s) {
+            int d = s == null ? -1 : s.getState();
+            if (d == service) return;
+            service = d;
+            if (screen == STATUS) status(false); else redraw();
+        }
+        @Override public void onSignalStrengthsChanged(SignalStrength s) {
+            int l = s == null ? -1 : s.getLevel();
+            if (l == signal) return;
+            signal = l;
+            if (screen == STATUS) status(false);
+        }
+    };
+
+    /** Service state is cheap enough to watch always; signal strength only matters in the status menu. */
+    void listenToRadio(boolean on) {
+        int mask = !on ? PhoneStateListener.LISTEN_NONE
+            : PhoneStateListener.LISTEN_SERVICE_STATE
+                | (screen == STATUS ? PhoneStateListener.LISTEN_SIGNAL_STRENGTHS : 0);
+        try { tm.listen(radio, mask); } catch (Exception ignored) { }
+    }
+
+    // ============================================================= screen switching
+
+    void show(int target) {
+        if (target == MENU && inGrid()) target = GRID;
+        screen = target;
+
+        clock.setVisibility(target == IDLE ? View.VISIBLE : View.GONE);
+        list.setVisibility(target == IDLE || target == GRID ? View.GONE : View.VISIBLE);
+        grid.setVisibility(target == GRID ? View.VISIBLE : View.GONE);
+        header.setVisibility(target == NOTIFICATIONS ? View.VISIBLE : View.GONE);
+
         list.hint = "";
         list.status("");
-        if (a == MENU) buildMenu();
-        else if (a == STATUS) status(true);
-        else if (a == NOTIFICATIONS) notifications();
-        if (!isFinishing()) radioListen(true);
-        (a == IDLE ? clock : list).requestFocus();
+
+        switch (target) {
+            case GRID:
+                if (!gridKeep) { grid.focus = 0; grid.mode = Grid.TILES; }
+                gridKeep = false;
+                buildGrid();
+                grid.requestFocus();
+                break;
+            case MENU: buildMenu(); break;
+            case STATUS: status(true); break;
+            case NOTIFICATIONS: notifications(); break;
+        }
+        if (!isFinishing()) listenToRadio(true);
+        (target == IDLE ? clock : target == GRID ? grid : list).requestFocus();
     }
 
     void redraw() {
-        if (off) return;
-        if (view == IDLE) clock.invalidate(); else if (view == NOTIFICATIONS) header.invalidate();
+        if (screenOff) return;
+        if (screen == IDLE) clock.invalidate();
+        else if (screen == NOTIFICATIONS) header.invalidate();
     }
 
-    /** Short feedback (like the original's toasts), on the idle screen as the top row. */
+    /** A brief message: on the idle screen as the top line for a few seconds, elsewhere as a status line. */
     void notice(String s) {
-        if (view == IDLE) {
-            message = s; messageSince = SystemClock.uptimeMillis();
+        if (screen == IDLE) {
+            flash = s;
+            flashAt = SystemClock.uptimeMillis();
             clock.invalidate();
-            h.postDelayed(new Runnable() { @Override public void run() { clock.invalidate(); } }, 3100);
-        } else list.status(s); // always visible, even without the key hint
+            h.postDelayed(clock::invalidate, 3100);
+        } else {
+            list.status(s);
+        }
     }
 
-    // ---------- main menu ----------
+    // ============================================================= app menu
 
+    /** First installed-and-enabled package from app[1..], or null if none is present. */
     String pkg(String[] app) {
         PackageManager pm = getPackageManager();
         for (int i = 1; i < app.length; i++) {
-            try { if (pm.getApplicationInfo(app[i], 0).enabled && pm.getLaunchIntentForPackage(app[i]) != null) return app[i]; }
-            catch (PackageManager.NameNotFoundException ignored) { }
+            try {
+                if (pm.getApplicationInfo(app[i], 0).enabled && pm.getLaunchIntentForPackage(app[i]) != null)
+                    return app[i];
+            } catch (PackageManager.NameNotFoundException ignored) { }
         }
         return null;
     }
 
-    Menu menu;
-    Grid grid;
-    FrameLayout root;
-    final Counter counterReceiver = new Counter();
-    List<Menu.Entry> inMenu = new ArrayList<>();
-    List<Menu.Entry> base = new ArrayList<>();
-    Set<String> known = new HashSet<>();
-    Menu.Entry edited; // the entry that Punkt long-press was pressed on (null = "More apps")
+    /** Resolve {@link #APPS} against what is installed and remember every package it covers. */
+    void loadBase() {
+        List<Menu.Entry> b = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        seen.add(getPackageName());
+        String[] names = getResources().getStringArray(R.array.app_names);
+        for (int j = 0; j < APPS.length; j++) {
+            String[] row = APPS[j];
+            for (int i = 1; i < row.length; i++) seen.add(row[i]); // so replaced apps aren't listed twice
+            String p = pkg(row);
+            if (p != null) {
+                String name = j < names.length ? names[j] : row[0];
+                b.add(new Menu.Entry(p, name, getPackageManager().getLaunchIntentForPackage(p)));
+            }
+        }
+        base = b;
+        known = seen;
+    }
 
-    /** Fixed list (own app before Punkt's) plus own Rebirth apps; order, favourites and hidden ones
-     *  are configured on the phone (Punkt long-press). The remaining apps live under "More apps". */
     void buildMenu() {
         loadBase();
         inMenu = menu.entries(base, known);
-        List<Ui.Item> it = new ArrayList<>();
+        List<Ui.Item> rows = new ArrayList<>();
         for (Menu.Entry e : inMenu) {
-            Ui.Item x = new Ui.Item((e.digit > 0 ? e.digit + "  " : "") + e.name, null, e);
-            int z = counter(e.pkg);
-            if (z > 0) x.right = z > 99 ? "99+" : String.valueOf(z);
-            it.add(x);
+            String label = (e.digit > 0 ? e.digit + "  " : "") + e.name;
+            Ui.Item row = new Ui.Item(label, null, e);
+            int n = counter(e.pkg);
+            if (n > 0) row.right = n > 99 ? "99+" : String.valueOf(n);
+            rows.add(row);
         }
-        it.add(new Ui.Item(getString(R.string.more_apps), null, "more"));
-        list.set(it, menuSel);
-    }
-
-    void loadBase() {
-        List<Menu.Entry> base = new ArrayList<>();
-        Set<String> known = new HashSet<>();
-        known.add(getPackageName());
-        String[] names = getResources().getStringArray(R.array.app_names);
-        for (int j = 0; j < APPS.length; j++) {
-            String[] a = APPS[j];
-            for (int i = 1; i < a.length; i++) known.add(a[i]); // don't show replaced Punkt apps twice
-            String p = pkg(a);
-            if (p != null) base.add(new Menu.Entry(p, j < names.length ? names[j] : a[0], getPackageManager().getLaunchIntentForPackage(p)));
-        }
-        this.base = base; this.known = known;
+        rows.add(new Ui.Item(getString(R.string.more_apps), null, "more"));
+        list.set(rows, menuSel);
     }
 
     String[] viewNames() {
-        return new String[]{getString(R.string.layout_favourites), getString(R.string.layout_numbered),
+        return new String[]{
+            getString(R.string.layout_favourites), getString(R.string.layout_numbered),
             getString(R.string.layout_usage), getString(R.string.layout_drawer)};
     }
 
-    // ---------- extension points (Bold.java overrides them) ----------
-
-    /** Always the app grid instead of the list views. */
-    boolean gridAlways() { return false; }
-    boolean inGrid() { return gridAlways() || menu.view() == Menu.GRID; }
-    /** Own idle screen; false = the one from Launcher. */
-    boolean drawIdle(Canvas c, View v) { return false; }
-    /** Extra rows in the status menu and their switching (true = handled). */
-    void statusExtra(List<Ui.Item> it) { }
-    boolean statusToggle(String k) { return false; }
-    /** On the background thread of scan(): more data for the idle screen. */
-    void scanExtra(Context c) { }
-
-    // ---------- app grid (GRID view) ----------
-
-    boolean gridKeep; // keep the focus on the next show(GRID)
-    List<String> gridFav = new ArrayList<>();
-    final List<Grid.Tile> gridAll = new ArrayList<>();
-
-    void buildGrid() {
-        loadBase();
-        List<Menu.Entry> order = menu.order(base, known);
-        inMenu = order;
-        gridFav = menu.gridFav(order);
-        java.util.Map<String, Menu.Entry> m = new java.util.HashMap<>();
-        for (Menu.Entry e : order) m.put(e.pkg, e);
-        List<Grid.Tile> l = new ArrayList<>();
-        gridAll.clear();
-        for (String p : menu.slots(order)) {
-            Menu.Entry e = m.get(p);
-            Grid.Tile k = e == null ? null : new Grid.Tile(e, e.name, counter(e.pkg), gridFav.contains(e.pkg));
-            l.add(k);
-            if (k != null) gridAll.add(k);
-        }
-        grid.title = getString(R.string.grid_title);
-        grid.hiddenCount = menu.more(order).size();
-        grid.texts = new String[]{getString(R.string.opt_title), getString(R.string.opt_fav_add), getString(R.string.opt_move),
-            getString(R.string.opt_hide), getString(R.string.move_title), getString(R.string.move_place), getString(R.string.opt_fav_remove),
-            getString(R.string.opt_info), getString(R.string.index_title), getString(R.string.grid_empty), getString(R.string.index_right),
-            getString(R.string.index_apps), getString(R.string.index_hidden), getString(R.string.search_title), getString(R.string.search_hint),
-            getString(R.string.search_none), getString(R.string.search_keys)};
-        grid.set(l);
-        if (grid.mode == Grid.SEARCH) grid.runSearch(gridAll);
-    }
-
-    /** Put the focus on app p (for reordering). */
-    void gridFocusOn(String p) {
-        for (int i = 0; i < grid.slots.size(); i++) { Grid.Tile k = grid.slots.get(i); if (k != null && k.e.pkg.equals(p)) { grid.focus = i; break; } }
-        grid.invalidate();
-    }
-
-    /** Favourite on/off (* or option 1). */
-    void gridFavorite(Grid.Tile k) {
-        if (k == null) return;
-        List<String> f = new ArrayList<>(gridFav);
-        boolean was = f.remove(k.e.pkg);
-        if (!was) f.add(k.e.pkg);
-        menu.gridFavSet(f);
-        buildGrid();
-        gridFocusOn(k.e.pkg);
-        grid.flash(getString(was ? R.string.grid_unfav : R.string.grid_fav, k.name));
-    }
-
-    /** Confirm a move: swap slots (never overwrite). */
-    void gridDrop() {
-        List<String> s = new ArrayList<>();
-        for (Grid.Tile k : grid.slots) s.add(k == null ? "" : k.e.pkg);
-        int from = grid.focus, to = grid.target;
-        while (s.size() <= to) s.add("");
-        String a = s.get(from);
-        s.set(from, s.get(to));
-        s.set(to, a);
-        menu.slotsSet(s);
-        grid.mode = Grid.TILES;
-        buildGrid();
-        gridFocusOn(a);
-        Grid.Tile k = grid.current();
-        if (k != null) grid.flash(getString(R.string.moved, k.name, Grid.two(grid.page() + 1), grid.focus % Grid.PER_PAGE + 1));
-    }
-
-    void gridHide(Grid.Tile k) {
-        menu.hide(k.e.pkg);
-        int old = grid.focus;
-        grid.mode = Grid.TILES;
-        buildGrid();
-        int i = grid.occupied(Math.min(old, grid.slots.size() - 1), 1);
-        if (i >= 0) grid.focus = i;
-        grid.flash(getString(R.string.drawer_hidden, k.name));
-    }
-
-    void appInfo(Grid.Tile k) {
-        open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", k.e.pkg, null)));
-    }
-
-    void gridOpen(Grid.Tile k) {
-        if (k == null) return;
-        openEntry(k.e);
-    }
-
-    /**
-     * Keys of the app grid. One-shot actions (open, digits) fire on release and only without repeat,
-     * so a held button doesn't start anything twice; only ▲/▼ repeat.
-     */
-    boolean gridKey(int c, KeyEvent e, int kind) { // kind: 0 = down, 1 = long-press, 2 = up
-        boolean ok = dot(c);
-        char z = digit(c);
-        if (kind == 0) {
-            if (e.getRepeatCount() == 0) longPress = false;
-            switch (c) {
-                case KeyEvent.KEYCODE_DPAD_UP: grid.move(-1); return true;
-                case KeyEvent.KEYCODE_DPAD_DOWN: grid.move(1); return true;
-                case KeyEvent.KEYCODE_BACK:
-                    if (e.getRepeatCount() > 0) return true;
-                    switch (grid.mode) {
-                        case Grid.SEARCH:
-                            if (!grid.search.isEmpty()) { grid.search = grid.search.substring(0, grid.search.length() - 1); grid.runSearch(gridAll); return true; }
-                            grid.mode = Grid.TILES; grid.invalidate(); return true;
-                        case Grid.OPTIONS: case Grid.MOVE: case Grid.INDEX:
-                            grid.mode = Grid.TILES; grid.invalidate(); return true;
-                    }
-                    show(IDLE); return true;
-            }
-            if (e.getRepeatCount() == 0) e.startTracking();
-            return true;
-        }
-        if (kind == 1) { longPress = true; return true; }
-        boolean brief = e.isTracking() && !e.isCanceled() && !longPress;
-        if (!brief) return true;
-        switch (grid.mode) {
-            case Grid.OPTIONS: {
-                int choice = ok ? grid.optFocus : z >= '1' && z <= '4' ? z - '1' : -1;
-                Grid.Tile k = grid.current();
-                if (choice < 0 || k == null) return true;
-                if (choice == 0) { grid.mode = Grid.TILES; gridFavorite(k); }
-                else if (choice == 1) { grid.mode = Grid.MOVE; grid.target = grid.focus; grid.invalidate(); }
-                else if (choice == 2) gridHide(k);
-                else { grid.mode = Grid.TILES; grid.invalidate(); appInfo(k); }
-                return true;
-            }
-            case Grid.MOVE:
-                if (ok) gridDrop();
-                else if (z == '7') grid.flip(-1);
-                else if (z == '9') grid.flip(1);
-                else if (z >= '1' && z <= '6') { grid.target = grid.page() * Grid.PER_PAGE + (z - '1'); grid.invalidate(); }
-                return true;
-            case Grid.INDEX:
-                if (z == '7') grid.flip(-1);
-                else if (z == '9') grid.flip(1);
-                else if (ok || (z >= '1' && z <= '6')) {
-                    int i = ok ? grid.indexFocus : (grid.indexFocus / 4) * 4 + (z - '1');
-                    if (z >= '5') return true; // four tiles per index page
-                    if (i < grid.pages()) { grid.mode = Grid.TILES; grid.focus = Math.max(0, grid.occupied(i * Grid.PER_PAGE, 1)); grid.invalidate(); }
-                    else if (i == grid.pages()) { grid.mode = Grid.TILES; menuSel = 0; view = MORE; grid.setVisibility(View.GONE); list.setVisibility(View.VISIBLE); moreApps(); }
-                }
-                return true;
-            case Grid.SEARCH:
-                if (ok) { Grid.Tile k = grid.currentMatch(); if (k != null) { grid.mode = Grid.TILES; gridOpen(k); } }
-                else if (z >= '2' && z <= '9') { grid.search += z; grid.runSearch(gridAll); }
-                return true;
-        }
-        if (ok) gridOpen(grid.current());
-        else if (z >= '1' && z <= '6') { Grid.Tile k = grid.tile(z - '1'); if (k != null) gridOpen(k); }
-        else if (z == '7') grid.flip(-1);
-        else if (z == '9') grid.flip(1);
-        else if (z == '8') { grid.mode = Grid.SEARCH; grid.search = ""; grid.runSearch(gridAll); }
-        else if (z == '0') { grid.mode = Grid.INDEX; grid.indexFocus = grid.page(); grid.invalidate(); }
-        else if (c == KeyEvent.KEYCODE_STAR) gridFavorite(grid.current());
-        else if (c == KeyEvent.KEYCODE_POUND && grid.current() != null) { grid.mode = Grid.OPTIONS; grid.optFocus = 0; grid.invalidate(); }
-        return true;
-    }
-
-    /** Counter for the menu: Phone = missed calls, Messages = unread SMS, otherwise open notifications. */
+    /** Counter for a menu/grid tile: Phone shows missed calls, Messages unread SMS, others their badge. */
     int counter(String p) {
         if (p.equals(PHONE) || p.equals("com.android.dialer")) return missedCalls;
         if (p.equals(MESSAGES) || p.equals("com.android.mms")) return unreadSms;
@@ -515,193 +452,424 @@ public class Launcher extends Activity {
         open(e.intent);
     }
 
-    /** Punkt long-press on a menu entry: what you can do with it. */
-    void edit(Menu.Entry e) {
-        edited = e;
-        view = EDIT;
-        int a = menu.view();
-        List<Ui.Item> it = new ArrayList<>();
-        if (e != null) {
-            if (a == Menu.FAVOURITES) for (int i = 1; i <= 3; i++)
-                it.add(new Ui.Item(getString(R.string.as_favourite, i), null, "fav" + i));
-            if (a != Menu.USAGE) {
-                it.add(new Ui.Item(getString(R.string.move_up), null, "up"));
-                it.add(new Ui.Item(getString(R.string.move_down), null, "down"));
-            }
-            it.add(new Ui.Item(getString(R.string.hide), null, "remove"));
-        }
-        String[] n = viewNames();
-        it.add(new Ui.Item(getString(R.string.layout, n[a]), getString(R.string.layout_next, n[(a + 1) % Menu.VIEWS]), "ansicht"));
-        list.hint = "";
-        list.set(it, 0);
-    }
-
-    void editChoice(String t) {
-        Menu.Entry e = edited;
-        String p = e == null ? null : e.pkg;
-        switch (t) {
-            case "fav1": case "fav2": case "fav3": {
-                String[] now = {"", "", ""};
-                for (Menu.Entry x : inMenu) if (x.digit >= 1 && x.digit <= 3) now[x.digit - 1] = x.pkg;
-                menu.favourite(t.charAt(3) - '1', p, now);
-                break;
-            }
-            case "up": case "down": {
-                menu.shift(order(), p, t.equals("up") ? -1 : 1);
-                break;
-            }
-            case "remove": menu.hide(p); noticeAfter = getString(R.string.hidden); break;
-            case "ansicht":
-                menu.view((menu.view() + 1) % Menu.VIEWS); menuSel = 0;
-                if (menu.view() == Menu.GRID) { show(GRID); grid.flash(getString(R.string.layout, viewNames()[Menu.GRID])); return; }
-                if (view == EDIT && grid.getVisibility() == View.GONE) { show(MENU); return; }
-                break;
-        }
-        view = MENU;
-        buildMenu();
-        if (p != null && !t.equals("remove") && !t.equals("ansicht"))
-            for (int i = 0; i < inMenu.size(); i++) if (inMenu.get(i).pkg.equals(p)) { menuSel = i; list.set(list.items(), i); }
-        if (noticeAfter != null) { list.status(noticeAfter); noticeAfter = null; }
-    }
-    String noticeAfter;
-
-    /** The own order as it currently applies (independent of the view). */
+    /** The own order, independent of the active view. */
     List<Menu.Entry> order() { return menu.order(base, known); }
 
+    // --- edit (long-press on a menu row) ---
+
+    void edit(Menu.Entry e) {
+        editing = e;
+        screen = EDIT;
+        int v = menu.view();
+        List<Ui.Item> rows = new ArrayList<>();
+        if (e != null) {
+            if (v == Menu.FAVOURITES)
+                for (int i = 1; i <= 3; i++) rows.add(new Ui.Item(getString(R.string.as_favourite, i), null, "fav" + i));
+            if (v != Menu.USAGE) {
+                rows.add(new Ui.Item(getString(R.string.move_up), null, "up"));
+                rows.add(new Ui.Item(getString(R.string.move_down), null, "down"));
+            }
+            rows.add(new Ui.Item(getString(R.string.hide), null, "remove"));
+        }
+        String[] n = viewNames();
+        rows.add(new Ui.Item(getString(R.string.layout, n[v]),
+            getString(R.string.layout_next, n[(v + 1) % Menu.VIEWS]), "ansicht"));
+        list.hint = "";
+        list.set(rows, 0);
+    }
+
+    void editChoice(String tag) {
+        Menu.Entry e = editing;
+        String p = e == null ? null : e.pkg;
+        switch (tag) {
+            case "fav1": case "fav2": case "fav3": {
+                String[] current = {"", "", ""};
+                for (Menu.Entry x : inMenu) if (x.digit >= 1 && x.digit <= 3) current[x.digit - 1] = x.pkg;
+                menu.favourite(tag.charAt(3) - '1', p, current);
+                break;
+            }
+            case "up":
+            case "down":
+                menu.shift(order(), p, tag.equals("up") ? -1 : 1);
+                break;
+            case "remove":
+                menu.hide(p);
+                deferredStatus = getString(R.string.hidden);
+                break;
+            case "ansicht":
+                menu.view((menu.view() + 1) % Menu.VIEWS);
+                menuSel = 0;
+                if (menu.view() == Menu.GRID) {
+                    show(GRID);
+                    grid.flash(getString(R.string.layout, viewNames()[Menu.GRID]));
+                    return;
+                }
+                if (screen == EDIT && grid.getVisibility() == View.GONE) { show(MENU); return; }
+                break;
+        }
+        screen = MENU;
+        buildMenu();
+        if (p != null && !tag.equals("remove") && !tag.equals("ansicht"))
+            for (int i = 0; i < inMenu.size(); i++)
+                if (inMenu.get(i).pkg.equals(p)) { menuSel = i; list.set(list.items(), i); }
+        if (deferredStatus != null) { list.status(deferredStatus); deferredStatus = null; }
+    }
+
+    // --- more apps ---
+
     void moreApps() {
-        view = MORE;
-        List<Ui.Item> it = new ArrayList<>();
-        for (Menu.Entry e : menu.more(inMenu)) it.add(new Ui.Item(e.name, null, e));
+        screen = MORE;
+        List<Ui.Item> rows = new ArrayList<>();
+        for (Menu.Entry e : menu.more(inMenu)) rows.add(new Ui.Item(e.name, null, e));
         if (!gridAlways()) {
-            int a = menu.view();
+            int v = menu.view();
             String[] n = viewNames();
-            it.add(new Ui.Item(getString(R.string.layout, n[a]), getString(R.string.layout_next, n[(a + 1) % Menu.VIEWS]), "ansicht"));
+            rows.add(new Ui.Item(getString(R.string.layout, n[v]),
+                getString(R.string.layout_next, n[(v + 1) % Menu.VIEWS]), "ansicht"));
         }
         list.hint = getString(R.string.more_apps_hint);
-        list.set(it, 0);
+        list.set(rows, 0);
     }
 
-    /** Take an entry from "More apps" into the menu (shows hidden ones again). Via # or long-press Dot. */
-    void moreAdd(Ui.Item it) {
-        if (it == null || !(it.tag instanceof Menu.Entry)) return;
-        Menu.Entry added = (Menu.Entry) it.tag;
-        menu.add(added.pkg);
-        if (inGrid()) { show(GRID); grid.flash(getString(R.string.added, added.name)); return; }
-        view = MENU; buildMenu();
-        list.status(getString(R.string.added, added.name));
+    /** Bring an app from "More apps" (back) into the menu. */
+    void moreAdd(Ui.Item row) {
+        if (row == null || !(row.tag instanceof Menu.Entry)) return;
+        Menu.Entry e = (Menu.Entry) row.tag;
+        menu.add(e.pkg);
+        if (inGrid()) { show(GRID); grid.flash(getString(R.string.added, e.name)); return; }
+        screen = MENU;
+        buildMenu();
+        list.status(getString(R.string.added, e.name));
     }
 
-    // ---------- status menu (the original's StatusMenu) ----------
+    // ============================================================= app grid
 
-    /** Order like the original: [USB] [Tethering] network, battery, silent, airplane mode, Bluetooth; new: Wi-Fi, Helper. */
+    void buildGrid() {
+        loadBase();
+        List<Menu.Entry> order = menu.order(base, known);
+        inMenu = order;
+        gridFav = menu.gridFav(order);
+
+        java.util.Map<String, Menu.Entry> byPkg = new java.util.HashMap<>();
+        for (Menu.Entry e : order) byPkg.put(e.pkg, e);
+
+        List<Grid.Tile> tiles = new ArrayList<>();
+        gridAll.clear();
+        for (String p : menu.slots(order)) {
+            Menu.Entry e = byPkg.get(p);
+            Grid.Tile t = e == null ? null : new Grid.Tile(e, e.name, counter(e.pkg), gridFav.contains(e.pkg));
+            tiles.add(t);
+            if (t != null) gridAll.add(t);
+        }
+
+        grid.title = getString(R.string.grid_title);
+        grid.hiddenCount = menu.more(order).size();
+        grid.texts = new String[]{
+            getString(R.string.opt_title), getString(R.string.opt_fav_add), getString(R.string.opt_move),
+            getString(R.string.opt_hide), getString(R.string.move_title), getString(R.string.move_place),
+            getString(R.string.opt_fav_remove), getString(R.string.opt_info), getString(R.string.index_title),
+            getString(R.string.grid_empty), getString(R.string.index_right), getString(R.string.index_apps),
+            getString(R.string.index_hidden), getString(R.string.search_title), getString(R.string.search_hint),
+            getString(R.string.search_none), getString(R.string.search_keys)};
+        grid.set(tiles);
+        if (grid.mode == Grid.SEARCH) grid.runSearch(gridAll);
+    }
+
+    /** Move the focus onto the tile for package p. */
+    void gridFocusOn(String p) {
+        for (int i = 0; i < grid.slots.size(); i++) {
+            Grid.Tile t = grid.slots.get(i);
+            if (t != null && t.e.pkg.equals(p)) { grid.focus = i; break; }
+        }
+        grid.invalidate();
+    }
+
+    void gridFavorite(Grid.Tile t) {
+        if (t == null) return;
+        List<String> f = new ArrayList<>(gridFav);
+        boolean was = f.remove(t.e.pkg);
+        if (!was) f.add(t.e.pkg);
+        menu.gridFavSet(f);
+        buildGrid();
+        gridFocusOn(t.e.pkg);
+        grid.flash(getString(was ? R.string.grid_unfav : R.string.grid_fav, t.name));
+    }
+
+    /** Confirm a move by swapping the two slots (never overwriting). */
+    void gridDrop() {
+        List<String> slots = new ArrayList<>();
+        for (Grid.Tile t : grid.slots) slots.add(t == null ? "" : t.e.pkg);
+        int from = grid.focus, to = grid.target;
+        while (slots.size() <= to) slots.add("");
+        String moved = slots.get(from);
+        slots.set(from, slots.get(to));
+        slots.set(to, moved);
+        menu.slotsSet(slots);
+        grid.mode = Grid.TILES;
+        buildGrid();
+        gridFocusOn(moved);
+        Grid.Tile t = grid.current();
+        if (t != null)
+            grid.flash(getString(R.string.moved, t.name, Grid.two(grid.page() + 1), grid.focus % Grid.PER_PAGE + 1));
+    }
+
+    void gridHide(Grid.Tile t) {
+        menu.hide(t.e.pkg);
+        int wasAt = grid.focus;
+        grid.mode = Grid.TILES;
+        buildGrid();
+        int next = grid.occupied(Math.min(wasAt, grid.slots.size() - 1), 1);
+        if (next >= 0) grid.focus = next;
+        grid.flash(getString(R.string.drawer_hidden, t.name));
+    }
+
+    void appInfo(Grid.Tile t) {
+        open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", t.e.pkg, null)));
+    }
+
+    void gridOpen(Grid.Tile t) {
+        if (t != null) openEntry(t.e);
+    }
+
+    /**
+     * Grid keys. One-shot actions (open, digits) fire on release and only when the key wasn't
+     * repeating, so holding a button never triggers twice; ▲/▼ are the only keys that repeat.
+     * {@code phase}: 0 = down, 1 = long-press, 2 = up.
+     */
+    boolean gridKey(int code, KeyEvent e, int phase) {
+        boolean dot = dot(code);
+        char z = digit(code);
+
+        if (phase == 0) {
+            if (e.getRepeatCount() == 0) held = false;
+            switch (code) {
+                case KeyEvent.KEYCODE_DPAD_UP: grid.move(-1); return true;
+                case KeyEvent.KEYCODE_DPAD_DOWN: grid.move(1); return true;
+                case KeyEvent.KEYCODE_BACK:
+                    if (e.getRepeatCount() > 0) return true;
+                    switch (grid.mode) {
+                        case Grid.SEARCH:
+                            if (!grid.search.isEmpty()) {
+                                grid.search = grid.search.substring(0, grid.search.length() - 1);
+                                grid.runSearch(gridAll);
+                                return true;
+                            }
+                            grid.mode = Grid.TILES; grid.invalidate(); return true;
+                        case Grid.OPTIONS: case Grid.MOVE: case Grid.INDEX:
+                            grid.mode = Grid.TILES; grid.invalidate(); return true;
+                    }
+                    show(IDLE);
+                    return true;
+            }
+            if (e.getRepeatCount() == 0) e.startTracking();
+            return true;
+        }
+        if (phase == 1) { held = true; return true; }
+
+        boolean brief = e.isTracking() && !e.isCanceled() && !held;
+        if (!brief) return true;
+
+        switch (grid.mode) {
+            case Grid.OPTIONS: {
+                int choice = dot ? grid.optFocus : (z >= '1' && z <= '4' ? z - '1' : -1);
+                Grid.Tile t = grid.current();
+                if (choice < 0 || t == null) return true;
+                switch (choice) {
+                    case 0: grid.mode = Grid.TILES; gridFavorite(t); break;
+                    case 1: grid.mode = Grid.MOVE; grid.target = grid.focus; grid.invalidate(); break;
+                    case 2: gridHide(t); break;
+                    default: grid.mode = Grid.TILES; grid.invalidate(); appInfo(t);
+                }
+                return true;
+            }
+            case Grid.MOVE:
+                if (dot) gridDrop();
+                else if (z == '7') grid.flip(-1);
+                else if (z == '9') grid.flip(1);
+                else if (z >= '1' && z <= '6') { grid.target = grid.page() * Grid.PER_PAGE + (z - '1'); grid.invalidate(); }
+                return true;
+            case Grid.INDEX:
+                if (z == '7') grid.flip(-1);
+                else if (z == '9') grid.flip(1);
+                else if (dot || (z >= '1' && z <= '6')) {
+                    int i = dot ? grid.indexFocus : (grid.indexFocus / 4) * 4 + (z - '1');
+                    if (z >= '5') return true; // four tiles per index page
+                    if (i < grid.pages()) {
+                        grid.mode = Grid.TILES;
+                        grid.focus = Math.max(0, grid.occupied(i * Grid.PER_PAGE, 1));
+                        grid.invalidate();
+                    } else if (i == grid.pages()) { // the "Hidden & system" tile
+                        grid.mode = Grid.TILES;
+                        menuSel = 0;
+                        screen = MORE;
+                        grid.setVisibility(View.GONE);
+                        list.setVisibility(View.VISIBLE);
+                        moreApps();
+                    }
+                }
+                return true;
+            case Grid.SEARCH:
+                if (dot) {
+                    Grid.Tile t = grid.currentMatch();
+                    if (t != null) { grid.mode = Grid.TILES; gridOpen(t); }
+                } else if (z >= '2' && z <= '9') {
+                    grid.search += z;
+                    grid.runSearch(gridAll);
+                }
+                return true;
+        }
+
+        // Normal tiles view.
+        if (dot) gridOpen(grid.current());
+        else if (z >= '1' && z <= '6') { Grid.Tile t = grid.tile(z - '1'); if (t != null) gridOpen(t); }
+        else if (z == '7') grid.flip(-1);
+        else if (z == '9') grid.flip(1);
+        else if (z == '8') { grid.mode = Grid.SEARCH; grid.search = ""; grid.runSearch(gridAll); }
+        else if (z == '0') { grid.mode = Grid.INDEX; grid.indexFocus = grid.page(); grid.invalidate(); }
+        else if (code == KeyEvent.KEYCODE_STAR) gridFavorite(grid.current());
+        else if (code == KeyEvent.KEYCODE_POUND && grid.current() != null) {
+            grid.mode = Grid.OPTIONS; grid.optFocus = 0; grid.invalidate();
+        }
+        return true;
+    }
+
+    // ============================================================= status menu (▲)
+
     void status(boolean first) {
-        final String ON = getString(R.string.turn_on), AUS = getString(R.string.turn_off);
-        List<Ui.Item> it = new ArrayList<>();
-        if (usb) it.add(new Ui.Item(getString(R.string.usb_connection), getString(usbSync() ? R.string.sync_mode : R.string.charge_only), "usb"));
+        final String ON = getString(R.string.turn_on), OFF = getString(R.string.turn_off);
+        List<Ui.Item> rows = new ArrayList<>();
+
+        if (usb)
+            rows.add(new Ui.Item(getString(R.string.usb_connection),
+                getString(usbSync() ? R.string.sync_mode : R.string.charge_only), "usb"));
         if (tetheringAllowed()) {
-            boolean t = hotspot();
-            it.add(new Ui.Item(getString(t ? R.string.tethering_on : R.string.tethering_off), t ? AUS : ON, "tether"));
+            boolean on = hotspot();
+            rows.add(new Ui.Item(getString(on ? R.string.tethering_on : R.string.tethering_off), on ? OFF : ON, "tether"));
         }
-        it.add(new Ui.Item(getString(R.string.network_percent, airplaneMode() ? 0 : Math.max(0, signal) * 25), netTip(), "net"));
-        int a = battery >= 0 ? battery : ((BatteryManager) getSystemService(BATTERY_SERVICE)).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
-        it.add(new Ui.Item(getString(R.string.battery_is, a), getString(full ? R.string.full : charging ? R.string.charging : R.string.not_charging), "battery"));
-        boolean silent = ((AudioManager) getSystemService(AUDIO_SERVICE)).getRingerMode() != AudioManager.RINGER_MODE_NORMAL;
-        it.add(new Ui.Item(getString(silent ? R.string.silent_on : R.string.silent_off), silent ? AUS : ON, "silent"));
+
+        rows.add(new Ui.Item(getString(R.string.network_percent, airplaneMode() ? 0 : Math.max(0, signal) * 25), netTip(), "net"));
+
+        int pct = battery >= 0 ? battery
+            : ((BatteryManager) getSystemService(BATTERY_SERVICE)).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
+        rows.add(new Ui.Item(getString(R.string.battery_is, pct),
+            getString(full ? R.string.full : charging ? R.string.charging : R.string.not_charging), "battery"));
+
+        boolean silent = ringer() != AudioManager.RINGER_MODE_NORMAL;
+        rows.add(new Ui.Item(getString(silent ? R.string.silent_on : R.string.silent_off), silent ? OFF : ON, "silent"));
+
         boolean airplane = airplaneMode();
-        it.add(new Ui.Item(getString(airplane ? R.string.airplane_on : R.string.airplane_off), airplane ? AUS : ON, "airplane"));
+        rows.add(new Ui.Item(getString(airplane ? R.string.airplane_on : R.string.airplane_off), airplane ? OFF : ON, "airplane"));
+
         BluetoothAdapter bt = BluetoothAdapter.getDefaultAdapter();
-        if (bt != null) {
-            boolean b = bt.isEnabled();
-            it.add(new Ui.Item(getString(b ? R.string.bluetooth_on : R.string.bluetooth_off), b ? AUS : ON, "bt"));
-        }
+        if (bt != null)
+            rows.add(new Ui.Item(getString(bt.isEnabled() ? R.string.bluetooth_on : R.string.bluetooth_off), bt.isEnabled() ? OFF : ON, "bt"));
+
         WifiManager wm = wifi();
-        if (wm != null) {
-            boolean w = wm.isWifiEnabled();
-            it.add(new Ui.Item(getString(w ? R.string.wifi_on : R.string.wifi_off), w ? AUS : ON, "wifi"));
-        }
-        statusExtra(it);
-        if (start(HELPER) != null) it.add(new Ui.Item(getString(R.string.helper), null, "helper"));
-        Ui.Item now = list.current();
-        Object before = first || now == null ? "battery" : now.tag; // original: focus starts on the battery
+        if (wm != null)
+            rows.add(new Ui.Item(getString(wm.isWifiEnabled() ? R.string.wifi_on : R.string.wifi_off), wm.isWifiEnabled() ? OFF : ON, "wifi"));
+
+        statusExtra(rows);
+        if (start(HELPER) != null) rows.add(new Ui.Item(getString(R.string.helper), null, "helper"));
+
+        // Keep the selection where it was; on first open rest it on the battery row.
+        Ui.Item cur = list.current();
+        Object keep = first || cur == null ? "battery" : cur.tag;
         int sel = 0;
-        for (int i = 0; i < it.size(); i++) if (it.get(i).tag.equals(before)) sel = i;
-        list.set(it, sel);
+        for (int i = 0; i < rows.size(); i++) if (rows.get(i).tag.equals(keep)) sel = i;
+        list.set(rows, sel);
     }
+
+    int ringer() { return ((AudioManager) getSystemService(AUDIO_SERVICE)).getRingerMode(); }
 
     void toggle(String k) {
         if (statusToggle(k)) { status(false); return; }
-        String m = null;
+        String msg = null;
         try {
             switch (k) {
-                case "silent": m = silent(); break;
-                case "airplane": airplaneToggle(); break;
+                case "silent": msg = toggleSilent(); break;
+                case "airplane": toggleAirplane(); break;
                 case "bt": {
                     BluetoothAdapter bt = BluetoothAdapter.getDefaultAdapter();
                     if (bt == null) break;
                     boolean on = bt.isEnabled();
-                    if (on ? bt.disable() : bt.enable()) m = getString(on ? R.string.bluetooth_off : R.string.bluetooth_on);
-                    else settings(k);
+                    if (on ? bt.disable() : bt.enable()) msg = getString(on ? R.string.bluetooth_off : R.string.bluetooth_on);
+                    else openSetting(k);
                     break;
                 }
                 case "wifi": {
                     WifiManager wm = wifi();
                     boolean on = wm.isWifiEnabled();
-                    if (wm.setWifiEnabled(!on)) m = getString(on ? R.string.wifi_off : R.string.wifi_on);
-                    else settings(k);
+                    if (wm.setWifiEnabled(!on)) msg = getString(on ? R.string.wifi_off : R.string.wifi_on);
+                    else openSetting(k);
                     break;
                 }
                 case "tether": {
                     boolean on = hotspot();
-                    if (hotspotSet(!on)) m = getString(on ? R.string.tethering_off : R.string.tethering_on);
-                    else settings(k); // needs system permissions: then Punkt's tethering settings
+                    if (hotspotSet(!on)) msg = getString(on ? R.string.tethering_off : R.string.tethering_on);
+                    else openSetting(k); // needs system permission: fall back to the settings page
                     break;
                 }
                 case "battery": return;
-                default: settings(k); return; // net, usb, helper
+                default: openSetting(k); return; // net, usb, helper
             }
-        } catch (Exception e) { settings(k); return; }
-        if (view == IDLE) { if (m != null) notice(m); }
-        else { status(false); h.postDelayed(statusRefresh, 700); } // Wi-Fi/Bluetooth need a moment
+        } catch (Exception e) {
+            openSetting(k);
+            return;
+        }
+        if (screen == IDLE) {
+            if (msg != null) notice(msg);
+        } else {
+            status(false);
+            h.postDelayed(settleStatus, 700); // Wi-Fi / Bluetooth report their new state a moment later
+        }
     }
 
-    /** Long Dot key in the status menu (original: Bluetooth, tethering) or a fallback when switching isn't allowed. */
-    boolean settings(String k) {
+    /** Held Dot in the status menu (or a fallback when a direct toggle isn't allowed): open the setting. */
+    boolean openSetting(String k) {
         switch (k) {
-            case "net": return open(comp("com.android.phone", "com.android.phone.MobileNetworkSettings"), new Intent(Settings.ACTION_WIRELESS_SETTINGS));
+            case "net": return open(comp("com.android.phone", "com.android.phone.MobileNetworkSettings"),
+                new Intent(Settings.ACTION_WIRELESS_SETTINGS));
             case "battery": return open(new Intent(Intent.ACTION_POWER_USAGE_SUMMARY));
             case "silent": return open(new Intent(Settings.ACTION_SOUND_SETTINGS));
             case "airplane": return open(new Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS), new Intent(Settings.ACTION_WIRELESS_SETTINGS));
             case "bt": return open(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));
             case "wifi": return open(new Intent(Settings.ACTION_WIFI_SETTINGS));
-            case "tether": return open(comp(SETTINGS, "com.android.settings.Settings$TetheringSettingsActivity"),
-                comp(SETTINGS, "com.android.settings.TetherSettings"), new Intent(Settings.ACTION_WIRELESS_SETTINGS));
-            case "usb": return open(comp(SETTINGS, "com.android.settings.OptionUsbDiffActivity").putExtra("other", usbSync() ? "Sync mode" : "Charging"));
+            case "tether": return open(
+                comp(SETTINGS, "com.android.settings.Settings$TetheringSettingsActivity"),
+                comp(SETTINGS, "com.android.settings.TetherSettings"),
+                new Intent(Settings.ACTION_WIRELESS_SETTINGS));
+            case "usb": return open(comp(SETTINGS, "com.android.settings.OptionUsbDiffActivity")
+                .putExtra("other", usbSync() ? "Sync mode" : "Charging"));
             case "helper": return open(start(HELPER));
         }
         return false;
     }
 
-    /** Like the original: on -> off; off -> vibrate or silent depending on "Vibrate when ringing". */
-    String silent() {
+    /** On → off; off → vibrate or silent, depending on "vibrate when ringing". */
+    String toggleSilent() {
         AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
         if (am.getRingerMode() != AudioManager.RINGER_MODE_NORMAL) {
             am.setRingerMode(AudioManager.RINGER_MODE_NORMAL);
             return getString(R.string.silent_off);
         }
-        boolean vib = Settings.System.getInt(getContentResolver(), "vibrate_when_ringing", 0) == 1;
-        try { am.setRingerMode(vib ? AudioManager.RINGER_MODE_VIBRATE : AudioManager.RINGER_MODE_SILENT); }
-        catch (SecurityException e) { am.setRingerMode(AudioManager.RINGER_MODE_VIBRATE); } // without do-not-disturb access
+        boolean vibrate = Settings.System.getInt(getContentResolver(), "vibrate_when_ringing", 0) == 1;
+        try { am.setRingerMode(vibrate ? AudioManager.RINGER_MODE_VIBRATE : AudioManager.RINGER_MODE_SILENT); }
+        catch (SecurityException e) { am.setRingerMode(AudioManager.RINGER_MODE_VIBRATE); } // no DND access
         return getString(R.string.silent_on);
     }
 
-    boolean airplaneMode() { return Settings.Global.getInt(getContentResolver(), Settings.Global.AIRPLANE_MODE_ON, 0) == 1; }
+    boolean airplaneMode() {
+        return Settings.Global.getInt(getContentResolver(), Settings.Global.AIRPLANE_MODE_ON, 0) == 1;
+    }
 
-    /** Hidden interface (only with system permissions); otherwise the settings page. */
-    void airplaneToggle() {
+    /** Flip airplane mode through the hidden API (system permission); otherwise open the settings page. */
+    void toggleAirplane() {
         try {
             ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
             ConnectivityManager.class.getMethod("setAirplaneMode", boolean.class).invoke(cm, !airplaneMode());
-        } catch (Throwable t) { settings("airplane"); }
+        } catch (Throwable t) {
+            openSetting("airplane");
+        }
     }
 
     WifiManager wifi() { return (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE); }
@@ -718,25 +886,26 @@ public class Launcher extends Activity {
         } catch (Throwable t) { return false; }
     }
 
-    /** Punkt hides tethering via a system setting (persist.vendor.oem.function.tethering). */
+    /** Punkt can hide tethering behind a vendor property. */
     boolean tetheringAllowed() {
         String v = sysProp("persist.vendor.oem.function.tethering");
         return v == null || v.isEmpty() || v.equals("enabled");
     }
 
-    static String sysProp(String k) {
-        try { return (String) Class.forName("android.os.SystemProperties").getMethod("get", String.class).invoke(null, k); }
+    static String sysProp(String key) {
+        try { return (String) Class.forName("android.os.SystemProperties").getMethod("get", String.class).invoke(null, key); }
         catch (Throwable t) { return null; }
     }
 
     boolean usbSync() { return Settings.System.getInt(getContentResolver(), "plugged_int_usb", 0) != 0; }
 
+    /** Operator name, with the radio generation appended when it differs. */
     String netTip() {
         String op = null;
         try { op = tm.getNetworkOperatorName(); } catch (Exception ignored) { }
         if (airplaneMode() || op == null || op.isEmpty()) return getString(R.string.not_available);
-        String t = netType();
-        return t == null || t.equals(op) ? op : op + " " + t;
+        String gen = netType();
+        return gen == null || gen.equals(op) ? op : op + " " + gen;
     }
 
     String netType() {
@@ -746,48 +915,53 @@ public class Launcher extends Activity {
             if (ni.getType() == ConnectivityManager.TYPE_WIFI) return "Wi-Fi";
             if (ni.getType() != ConnectivityManager.TYPE_MOBILE) return null;
             switch (ni.getSubtype()) {
-                case TelephonyManager.NETWORK_TYPE_GPRS: case TelephonyManager.NETWORK_TYPE_EDGE: case TelephonyManager.NETWORK_TYPE_CDMA:
-                case TelephonyManager.NETWORK_TYPE_1xRTT: case TelephonyManager.NETWORK_TYPE_IDEN: return "2G";
+                case TelephonyManager.NETWORK_TYPE_GPRS: case TelephonyManager.NETWORK_TYPE_EDGE:
+                case TelephonyManager.NETWORK_TYPE_CDMA: case TelephonyManager.NETWORK_TYPE_1xRTT:
+                case TelephonyManager.NETWORK_TYPE_IDEN: return "2G";
                 case TelephonyManager.NETWORK_TYPE_LTE: return "4G";
                 case TelephonyManager.NETWORK_TYPE_UNKNOWN: return null;
                 default: return "3G";
             }
-        } catch (Exception e) { return null; }
+        } catch (Exception e) {
+            return null;
+        }
     }
 
-    // ---------- notifications (the original's NotificationList) ----------
+    // ============================================================= notifications (▼)
 
     List<Ui.Item> entries() {
-        List<Ui.Item> it = new ArrayList<>();
-        if (missedCalls > 0) it.add(new Ui.Item(callsText(), null, "calls"));
-        if (unreadSms > 0) it.add(new Ui.Item(smsText(), null, "sms"));
-        AlarmManager.AlarmClockInfo w = null;
-        try { w = ((AlarmManager) getSystemService(ALARM_SERVICE)).getNextAlarmClock(); } catch (Exception ignored) { }
-        if (w != null) {
-            Date d = new Date(w.getTriggerTime());
-            String z = DateFormat.is24HourFormat(this) ? new SimpleDateFormat("HH:mm", Locale.getDefault()).format(d)
-                : new SimpleDateFormat("h:mm a", Locale.getDefault()).format(d);
-            it.add(new Ui.Item(getString(R.string.alarm_at, z), dayOf(w.getTriggerTime()), "alarm"));
+        List<Ui.Item> rows = new ArrayList<>();
+        if (missedCalls > 0) rows.add(new Ui.Item(callsText(), null, "calls"));
+        if (unreadSms > 0) rows.add(new Ui.Item(smsText(), null, "sms"));
+        AlarmManager.AlarmClockInfo next = null;
+        try { next = ((AlarmManager) getSystemService(ALARM_SERVICE)).getNextAlarmClock(); } catch (Exception ignored) { }
+        if (next != null) {
+            Date d = new Date(next.getTriggerTime());
+            String at = new SimpleDateFormat(DateFormat.is24HourFormat(this) ? "HH:mm" : "h:mm a", Locale.getDefault()).format(d);
+            rows.add(new Ui.Item(getString(R.string.alarm_at, at), relativeDay(next.getTriggerTime()), "alarm"));
         }
-        return it;
+        return rows;
     }
 
     String callsText() { return getResources().getQuantityString(R.plurals.missed_calls, missedCalls, missedCalls); }
     String smsText() { return getResources().getQuantityString(R.plurals.new_messages, unreadSms, unreadSms); }
 
-    String dayOf(long t) {
-        Calendar a = Calendar.getInstance(), b = Calendar.getInstance();
-        b.setTimeInMillis(t);
-        int d = b.get(Calendar.DAY_OF_YEAR) - a.get(Calendar.DAY_OF_YEAR) + 365 * (b.get(Calendar.YEAR) - a.get(Calendar.YEAR));
+    /** "Today" / "Tomorrow" / a date, relative to now. */
+    String relativeDay(long t) {
+        Calendar now = Calendar.getInstance(), then = Calendar.getInstance();
+        then.setTimeInMillis(t);
+        int d = then.get(Calendar.DAY_OF_YEAR) - now.get(Calendar.DAY_OF_YEAR)
+            + 365 * (then.get(Calendar.YEAR) - now.get(Calendar.YEAR));
         if (d == 0) return getString(R.string.today);
         if (d == 1) return getString(R.string.tomorrow);
         return new SimpleDateFormat(getString(R.string.long_date_pattern), Locale.getDefault()).format(new Date(t));
     }
 
     void notifications() {
-        List<Ui.Item> it = entries();
-        if (it.isEmpty()) { if (view == NOTIFICATIONS) show(IDLE); return; }
-        list.set(it, view == NOTIFICATIONS && list.size() == it.size() ? list.selected() : 0);
+        List<Ui.Item> rows = entries();
+        if (rows.isEmpty()) { if (screen == NOTIFICATIONS) show(IDLE); return; }
+        int sel = screen == NOTIFICATIONS && list.size() == rows.size() ? list.selected() : 0;
+        list.set(rows, sel);
         header.invalidate();
     }
 
@@ -799,47 +973,61 @@ public class Launcher extends Activity {
         }
     }
 
+    // ============================================================= counting (no service)
+
     /**
-     * Only when coming back, when turning on and when the call log / SMS change; no permanent service.
-     * Counts in the background (two queries against other processes), so the return to the clock doesn't stutter.
+     * Count missed calls and unread SMS off the UI thread (two cross-process queries), and let a
+     * subclass read whatever else it needs in the same pass. Runs on resume, on screen-on, and when
+     * the call log or inbox changes — never as a standing service.
      */
     void scan() {
         final Context c = getApplicationContext();
         new Thread(() -> {
-            final int a = count(c, CallLog.Calls.CONTENT_URI, CallLog.Calls.TYPE + "=" + CallLog.Calls.MISSED_TYPE + " AND " + CallLog.Calls.NEW + "=1");
-            final int n = count(c, Uri.parse("content://sms/inbox"), "read=0");
+            final int calls = count(c, CallLog.Calls.CONTENT_URI,
+                CallLog.Calls.TYPE + "=" + CallLog.Calls.MISSED_TYPE + " AND " + CallLog.Calls.NEW + "=1");
+            final int sms = count(c, Uri.parse("content://sms/inbox"), "read=0");
             scanExtra(c);
             runOnUiThread(() -> {
-                if (a == missedCalls && n == unreadSms) return;
-                missedCalls = a; unreadSms = n;
-                if (view == NOTIFICATIONS) notifications();
-                if (view == MENU) { menuSel = list.selected(); buildMenu(); } else if (view == GRID) buildGrid();
+                if (calls == missedCalls && sms == unreadSms) return;
+                missedCalls = calls;
+                unreadSms = sms;
+                if (screen == NOTIFICATIONS) notifications();
+                else if (screen == MENU) { menuSel = list.selected(); buildMenu(); }
+                else if (screen == GRID) buildGrid();
                 redraw();
             });
         }).start();
     }
 
-    static int count(Context ctx, Uri u, String where) {
-        try (Cursor c = ctx.getContentResolver().query(u, new String[]{"_id"}, where, null, null)) { return c == null ? 0 : c.getCount(); }
-        catch (Exception e) { return 0; }
+    static int count(Context c, Uri u, String where) {
+        try (Cursor cur = c.getContentResolver().query(u, new String[]{"_id"}, where, null, null)) {
+            return cur == null ? 0 : cur.getCount();
+        } catch (Exception e) {
+            return 0;
+        }
     }
 
-    // ---------- launching, dialling ----------
+    // ============================================================= launching & dialling
 
-    static Intent comp(String p, String c) { return new Intent(Intent.ACTION_MAIN).setClassName(p, c); }
+    static Intent comp(String pkg, String cls) { return new Intent(Intent.ACTION_MAIN).setClassName(pkg, cls); }
 
-    Intent start(String p) {
-        try { return getPackageManager().getApplicationInfo(p, 0).enabled ? getPackageManager().getLaunchIntentForPackage(p) : null; }
-        catch (Exception e) { return null; }
+    /** Launch intent for an installed, enabled package, or null. */
+    Intent start(String pkg) {
+        try {
+            return getPackageManager().getApplicationInfo(pkg, 0).enabled
+                ? getPackageManager().getLaunchIntentForPackage(pkg) : null;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
-    /** The same intent, but aimed at the own app if it accepts it; otherwise null. */
-    Intent own(Intent i, String p) {
-        Intent j = new Intent(i).setPackage(p);
+    /** The same intent aimed at a specific package, if that package can handle it; otherwise null. */
+    Intent aimedAt(Intent i, String pkg) {
+        Intent j = new Intent(i).setPackage(pkg);
         try { return getPackageManager().resolveActivity(j, 0) != null ? j : null; } catch (Exception e) { return null; }
     }
 
-    /** The first intent that works; missing ones (null) are skipped. */
+    /** Try each candidate in turn; null candidates are skipped. Returns whether one started. */
     boolean open(Intent... candidates) {
         for (Intent i : candidates) {
             if (i == null) continue;
@@ -852,32 +1040,33 @@ public class Launcher extends Activity {
 
     void dial(String number) {
         Intent d = new Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)).putExtra("fromActivity", "Launcher3");
-        open(own(d, PHONE), d);
+        open(aimedAt(d, PHONE), d);
     }
 
     void call(Uri u) {
         Intent c = new Intent(Intent.ACTION_CALL, u);
-        try { startActivity(new Intent(own(c, PHONE) != null ? own(c, PHONE) : c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+        Intent own = aimedAt(c, PHONE);
+        try { startActivity(new Intent(own != null ? own : c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
         catch (Exception e) { if ("tel".equals(u.getScheme())) dial(u.getSchemeSpecificPart()); }
     }
 
     void callLog() {
         Intent v = new Intent(Intent.ACTION_VIEW).setType(CallLog.Calls.CONTENT_TYPE);
-        open(own(v, PHONE), comp("com.android.dialer", "com.android.dialer.app.calllog.CallLogActivity"), v);
+        open(aimedAt(v, PHONE), comp("com.android.dialer", "com.android.dialer.app.calllog.CallLogActivity"), v);
     }
 
     boolean inCall() {
         try { return tm.getCallState() != TelephonyManager.CALL_STATE_IDLE; } catch (Exception e) { return false; }
     }
 
-    /** Back to the call: our phone app shows the call screen on CALL_BUTTON during a call. */
+    /** Return to an ongoing call: our phone app shows the in-call screen on CALL_BUTTON. */
     void toCall() {
         Intent c = new Intent("android.intent.action.CALL_BUTTON");
-        open(own(c, PHONE), c);
+        open(aimedAt(c, PHONE), c);
     }
 
-    /** Like the original: broadcast to Punkt's settings; without a receiver, call the voicemail directly. */
-    void mailbox() {
+    /** Broadcast to Punkt's settings to call voicemail; with no receiver, dial it directly. */
+    void voicemail() {
         Intent b = new Intent("launcher.intent.action.CALL_VOICEMAIL").setPackage(SETTINGS);
         try { if (!getPackageManager().queryBroadcastReceivers(b, 0).isEmpty()) { sendBroadcast(b); return; } }
         catch (Exception ignored) { }
@@ -886,25 +1075,24 @@ public class Launcher extends Activity {
 
     void newMessage(String number) {
         Intent s = new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + (number == null ? "" : Uri.encode(number))));
-        open(own(s, MESSAGES), s);
+        open(aimedAt(s, MESSAGES), s);
     }
 
     void newContact() {
         Intent n = new Intent(Intent.ACTION_INSERT).setType(ContactsContract.RawContacts.CONTENT_TYPE);
-        open(own(n, CONTACTS), n);
+        open(aimedAt(n, CONTACTS), n);
     }
 
     /**
-     * Speed dial long-press 2-9: Punkt's setting shortcut_N ("type/..."): 0 call, 1 SMS, 2 new SMS, 3 new note,
-     * 4 new contact, 5 voicemail, 6 app, 7 Bluetooth, 8 Wi-Fi, 9 tethering. Without an entry: speed dial of our own contacts app
-     * (Settings.Global mp02_kurzN, the same as in the dialer).
+     * Speed dial (hold 2–9). Punkt stores {@code shortcut_N} as "type/..." : 0 call, 1 SMS, 2 new SMS,
+     * 3 new note, 4 new contact, 5 voicemail, 6 app, 7 Bluetooth, 8 Wi-Fi, 9 tethering. With no Punkt
+     * entry, fall back to our own contacts app's speed dial (Settings.Global mp02_kurzN, same as the dialer).
      */
     void speedDial(int n) {
-        if (n == 1) { mailbox(); return; }
+        if (n == 1) { voicemail(); return; }
         String s = null;
         try { s = Settings.System.getString(getContentResolver(), "shortcut_" + n); } catch (Exception ignored) { }
         if (s == null || s.isEmpty()) {
-            // speed dial from our own contacts app (contact › number › "set speed dial" writes Settings.Global mp02_kurzN)
             String nr = null;
             try { nr = Settings.Global.getString(getContentResolver(), "mp02_kurz" + n); } catch (Exception ignored) { }
             if (nr == null || nr.isEmpty()) nr = prefs.getString("kurz" + n, "");
@@ -917,8 +1105,8 @@ public class Launcher extends Activity {
             case '2': newMessage(null); break;
             case '3': open(new Intent("saveNote"), start(NOTES)); break;
             case '4': newContact(); break;
-            case '5': mailbox(); break;
-            case '6': { String[] t = s.split("/"); if (t.length >= 3) open(comp(t[1], t[2])); break; }
+            case '5': voicemail(); break;
+            case '6': { String[] p = s.split("/"); if (p.length >= 3) open(comp(p[1], p[2])); break; }
             case '7': toggle("bt"); break;
             case '8': toggle("wifi"); break;
             case '9': toggle("tether"); break;
@@ -926,7 +1114,7 @@ public class Launcher extends Activity {
         }
     }
 
-    /** Like the original: the number after the last "/" is the raw_contact_id. */
+    /** The number after the last "/" in a Punkt shortcut is a raw_contact_id. */
     String contactNumber(String s) {
         try {
             long id = Long.parseLong(s.substring(s.lastIndexOf('/') + 1).trim());
@@ -940,7 +1128,7 @@ public class Launcher extends Activity {
         return "";
     }
 
-    // ---------- keys ----------
+    // ============================================================= keys
 
     static char digit(int c) {
         if (c >= KeyEvent.KEYCODE_0 && c <= KeyEvent.KEYCODE_9) return (char) ('0' + c - KeyEvent.KEYCODE_0);
@@ -953,43 +1141,44 @@ public class Launcher extends Activity {
 
     @Override public boolean onKeyDown(int c, KeyEvent e) {
         if (c == KeyEvent.KEYCODE_HOME) return true;
-        if (view == GRID) return gridKey(c, e, 0);
-        if (e.getRepeatCount() == 0) longPress = false;
-        if (view != IDLE) return listKey(c, e);
+        if (screen == GRID) return gridKey(c, e, 0);
+        if (e.getRepeatCount() == 0) held = false;
+        if (screen != IDLE) return listKey(c, e);
+
         if (dot(c)) { if (e.getRepeatCount() == 0) show(MENU); return true; }
         switch (c) {
             case KeyEvent.KEYCODE_DPAD_UP: show(STATUS); return true;
             case KeyEvent.KEYCODE_DPAD_DOWN: if (!entries().isEmpty()) show(NOTIFICATIONS); return true;
-            case KeyEvent.KEYCODE_CALL: case KeyEvent.KEYCODE_BACK: case KeyEvent.KEYCODE_F1: case KeyEvent.KEYCODE_F3:
+            case KeyEvent.KEYCODE_CALL: case KeyEvent.KEYCODE_BACK:
+            case KeyEvent.KEYCODE_F1: case KeyEvent.KEYCODE_F3:
                 if (e.getRepeatCount() == 0) e.startTracking();
                 return true;
         }
-        if (digit(c) != 0) { if (e.getRepeatCount() == 0) e.startTracking(); return true; } // short or long-press: onKeyUp/onKeyLongPress
+        if (digit(c) != 0) { if (e.getRepeatCount() == 0) e.startTracking(); return true; } // decided on up / long-press
         return super.onKeyDown(c, e);
     }
 
     boolean listKey(int c, KeyEvent e) {
         if (dot(c)) {
             if (e.getRepeatCount() > 0) return true;
-            // Status: short = toggle, long-press = settings; menu and More apps: short = open, long-press = edit
-            if (view == STATUS || view == MENU || view == MORE) { e.startTracking(); return true; }
+            // Status, menu and More decide on release (short = act, long = settings/edit).
+            if (screen == STATUS || screen == MENU || screen == MORE) { e.startTracking(); return true; }
             Ui.Item it = list.current();
             if (it == null) return true;
-            if (view == EDIT) editChoice((String) it.tag);
+            if (screen == EDIT) editChoice((String) it.tag);
             else openNotification((String) it.tag);
             return true;
         }
-        // # = options/action on the entry (like in the grid), so it is the same everywhere:
-        // More apps -> add into the menu, menu -> edit menu. (Long Dot still does the same.)
-        if (c == KeyEvent.KEYCODE_POUND && (view == MENU || view == MORE)) {
+        // # acts on the current entry the same way everywhere: add from More, edit in the menu.
+        if (c == KeyEvent.KEYCODE_POUND && (screen == MENU || screen == MORE)) {
             Ui.Item it = list.current();
             if (it != null && it.tag instanceof Menu.Entry) {
-                if (view == MORE) moreAdd(it);
+                if (screen == MORE) moreAdd(it);
                 else { menuSel = list.selected(); edit((Menu.Entry) it.tag); }
             }
             return true;
         }
-        if (view == MENU) {
+        if (screen == MENU) {
             char z = digit(c);
             if (z >= '1' && z <= '9') {
                 for (int i = 0; i < inMenu.size(); i++)
@@ -1000,49 +1189,48 @@ public class Launcher extends Activity {
         }
         switch (c) {
             case KeyEvent.KEYCODE_DPAD_UP:
-                if (view == NOTIFICATIONS && list.selected() == 0) { show(IDLE); return true; } // like the original
-                list.move(-1); moved(); return true;
-            case KeyEvent.KEYCODE_DPAD_DOWN: list.move(1); moved(); return true;
+                if (screen == NOTIFICATIONS && list.selected() == 0) { show(IDLE); return true; }
+                list.move(-1); afterMove(); return true;
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+                list.move(1); afterMove(); return true;
             case KeyEvent.KEYCODE_BACK:
-                if ((view == MORE || view == EDIT) && inGrid()) { gridKeep = true; show(GRID); return true; }
-                if (view == EDIT || view == MORE) { view = MENU; buildMenu(); return true; }
+                if ((screen == MORE || screen == EDIT) && inGrid()) { gridKeep = true; show(GRID); return true; }
+                if (screen == EDIT || screen == MORE) { screen = MENU; buildMenu(); return true; }
                 show(IDLE); return true;
         }
         return true;
     }
 
-    void moved() {
-        if (view == MENU) menuSel = list.selected();
-        if (view == NOTIFICATIONS) header.invalidate();
+    void afterMove() {
+        if (screen == MENU) menuSel = list.selected();
+        if (screen == NOTIFICATIONS) header.invalidate();
     }
 
     @Override public boolean onKeyLongPress(int c, KeyEvent e) {
-        if (view == GRID) return gridKey(c, e, 1);
-        if (view == STATUS && dot(c)) {
-            longPress = true;
+        if (screen == GRID) return gridKey(c, e, 1);
+
+        if (screen == STATUS && dot(c)) {
+            held = true;
             Ui.Item it = list.current();
-            if (it != null) settings((String) it.tag);
+            if (it != null) openSetting((String) it.tag);
             return true;
         }
-        if ((view == MENU || view == MORE) && dot(c)) {
-            longPress = true;
+        if ((screen == MENU || screen == MORE) && dot(c)) {
+            held = true;
             Ui.Item it = list.current();
             if (it == null) return true;
-            if (view == MORE) {
-                moreAdd(it);
-            } else {
-                menuSel = list.selected();
-                edit(it.tag instanceof Menu.Entry ? (Menu.Entry) it.tag : null);
-            }
+            if (screen == MORE) moreAdd(it);
+            else { menuSel = list.selected(); edit(it.tag instanceof Menu.Entry ? (Menu.Entry) it.tag : null); }
             return true;
         }
-        if (view != IDLE) return false;
-        longPress = true;
+        if (screen != IDLE) return false;
+
+        held = true;
         switch (c) {
-            case KeyEvent.KEYCODE_POUND: notice(silent()); return true; // new: long-press # toggles silent (original: nothing)
+            case KeyEvent.KEYCODE_POUND: notice(toggleSilent()); return true; // hold # = silent toggle
             case KeyEvent.KEYCODE_STAR: case KeyEvent.KEYCODE_CALL: case KeyEvent.KEYCODE_BACK: return true;
             case KeyEvent.KEYCODE_F3: newContact(); return true;
-            case KeyEvent.KEYCODE_F1: { // original: Pigeon (Signal); otherwise new SMS
+            case KeyEvent.KEYCODE_F1: { // Signal if present, otherwise a new SMS
                 Intent p = start("org.thoughtcrime.securesms");
                 if (p != null) open(p); else newMessage(null);
                 return true;
@@ -1055,29 +1243,34 @@ public class Launcher extends Activity {
     }
 
     @Override public boolean onKeyUp(int c, KeyEvent e) {
-        if (view == GRID) return gridKey(c, e, 2);
-        boolean brief = e.isTracking() && !e.isCanceled() && !longPress;
-        if (view == STATUS && dot(c)) {
+        if (screen == GRID) return gridKey(c, e, 2);
+        boolean brief = e.isTracking() && !e.isCanceled() && !held;
+
+        if (screen == STATUS && dot(c)) {
             Ui.Item it = list.current();
             if (brief && it != null) toggle((String) it.tag);
             return true;
         }
-        if ((view == MENU || view == MORE) && dot(c)) {
+        if ((screen == MENU || screen == MORE) && dot(c)) {
             Ui.Item it = list.current();
             if (!brief || it == null) return true;
             if (it.tag instanceof Menu.Entry) {
-                if (view == MENU) menuSel = list.selected();
+                if (screen == MENU) menuSel = list.selected();
                 openEntry((Menu.Entry) it.tag);
-            } else if ("more".equals(it.tag)) { menuSel = list.selected(); moreApps(); }
-            else if ("ansicht".equals(it.tag)) {
-                menu.view((menu.view() + 1) % Menu.VIEWS); menuSel = 0;
-                String n = viewNames()[menu.view()];
+            } else if ("more".equals(it.tag)) {
+                menuSel = list.selected();
+                moreApps();
+            } else if ("ansicht".equals(it.tag)) {
+                menu.view((menu.view() + 1) % Menu.VIEWS);
+                menuSel = 0;
+                String name = viewNames()[menu.view()];
                 show(MENU);
-                if (view == GRID) grid.flash(getString(R.string.layout, n)); else list.status(getString(R.string.layout, n));
+                if (screen == GRID) grid.flash(getString(R.string.layout, name)); else list.status(getString(R.string.layout, name));
             }
             return true;
         }
-        if (view != IDLE || !brief) return super.onKeyUp(c, e);
+        if (screen != IDLE || !brief) return super.onKeyUp(c, e);
+
         switch (c) {
             case KeyEvent.KEYCODE_CALL: if (inCall()) toCall(); else callLog(); return true;
             case KeyEvent.KEYCODE_BACK: if (inCall()) toCall(); return true;
@@ -1089,7 +1282,7 @@ public class Launcher extends Activity {
         return super.onKeyUp(c, e);
     }
 
-    // ---------- idle screen (idle_screen.xml) ----------
+    // ============================================================= idle screen
 
     String weekday(Date d) {
         String w = new SimpleDateFormat("EEE", Locale.getDefault()).format(d);
@@ -1100,60 +1293,79 @@ public class Launcher extends Activity {
 
     String time(Date d) { return new SimpleDateFormat(DateFormat.is24HourFormat(this) ? "H:mm" : "h:mm", Locale.getDefault()).format(d); }
 
+    /** The default idle screen: a big clock, the weekday and date, and up to three status lines. */
     final class Clock extends View {
         final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         final float k;
 
-        Clock(Context c) { super(c); k = Ui.scale(c); setFocusable(true); setDefaultFocusHighlightEnabled(false); p.setTypeface(Ui.FONT); }
+        Clock(Context c) {
+            super(c);
+            k = Ui.scale(c);
+            setFocusable(true);
+            setDefaultFocusHighlightEnabled(false);
+            p.setTypeface(Ui.FONT);
+        }
 
         @Override protected void onDraw(Canvas c) {
-            if (drawIdle(c, this)) return;
+            if (drawIdle(c, this)) return; // a subclass drew its own idle screen
             c.drawColor(Ui.BG);
             Date now = new Date();
-            p.setColor(Ui.FG);
-            p.setTextSize(77 * k);
-            // clock not set yet (after the launcher without network it reads 1970/2018): dashes instead of 00:00
+
+            // A phone with no network reads 1970/2018 until the time is set — show dashes, not a wrong 00:00.
             boolean timeSet = now.getTime() > 1704067200000L;
             String t = timeSet ? time(now) : "--:--";
+
+            p.setColor(Ui.FG);
+            p.setTextSize(77 * k);
             c.drawText(t, 5 * k, 120 * k, p);
             float right = 5 * k + p.measureText(t);
             if (!DateFormat.is24HourFormat(getContext())) {
                 p.setTextSize(16 * k);
-                c.drawText(Calendar.getInstance().get(Calendar.AM_PM) == Calendar.AM ? "AM" : "PM", right + 2 * k, 120 * k, p);
+                String ampm = Calendar.getInstance().get(Calendar.AM_PM) == Calendar.AM ? "AM" : "PM";
+                c.drawText(ampm, right + 2 * k, 120 * k, p);
                 right += 2 * k + p.measureText("PM");
             }
+
             p.setTextSize(24 * k);
             float dx = Math.max(225 * k, right + 12 * k);
-            if (timeSet) { c.drawText(weekday(now), dx, 87 * k, p); c.drawText(date(now), dx, 119 * k, p); }
-            p.setTextSize(Ui.ROW_T * k); p.setColor(Ui.DIM);
+            if (timeSet) {
+                c.drawText(weekday(now), dx, 87 * k, p);
+                c.drawText(date(now), dx, 119 * k, p);
+            }
+
+            p.setTextSize(Ui.ROW_T * k);
+            p.setColor(Ui.DIM);
             float y = 162 * k;
-            for (String s : rows()) {
+            for (String s : statusLines()) {
                 if (y > getHeight() - 4 * k) break;
                 c.drawText(Ui.fit(p, s, getWidth() - Ui.ROW_X - 4), Ui.ROW_X, y, p);
                 y += Ui.ROW_H * k;
             }
         }
 
-        /** Like the original: notifications, network issue, battery only when it is charging or low. */
-        List<String> rows() {
+        /** Up to three lines: a transient notice, counters, a network issue, charging/low battery, silent. */
+        List<String> statusLines() {
             List<String> z = new ArrayList<>();
-            if (message != null && SystemClock.uptimeMillis() - messageSince < 3000) z.add(message);
-            if (missedCalls > 0 && unreadSms > 0) // new: with only one kind it is shown directly
-                z.add(getString(R.string.n_notifications, missedCalls + unreadSms));
+            if (flash != null && SystemClock.uptimeMillis() - flashAt < 3000) z.add(flash);
+
+            if (missedCalls > 0 && unreadSms > 0) z.add(getString(R.string.n_notifications, missedCalls + unreadSms));
             else if (missedCalls > 0) z.add(callsText());
             else if (unreadSms > 0) z.add(smsText());
-            String n = netNotice();
-            if (n != null) z.add(n);
+
+            String issue = netNotice();
+            if (issue != null) z.add(issue);
+
             if (full || (charging && battery == 100)) z.add(getString(R.string.fully_charged));
             else if (charging && battery >= 0) z.add(getString(R.string.charging_percent, battery));
             else if (battery >= 0 && battery <= 5) z.add(getString(R.string.very_low_battery, battery));
             else if (battery >= 0 && battery <= 10) z.add(getString(R.string.low_battery, battery));
-            if (z.size() < 3 && ((AudioManager) getSystemService(AUDIO_SERVICE)).getRingerMode() != AudioManager.RINGER_MODE_NORMAL)
-                z.add(getString(R.string.silent_on)); // new: there is no status bar
+
+            if (z.size() < 3 && ringer() != AudioManager.RINGER_MODE_NORMAL) z.add(getString(R.string.silent_on));
             return z;
         }
     }
 
+    /** A reason the network can't be used, or null when it's fine. */
     String netNotice() {
         if (airplaneMode()) return getString(R.string.airplane_mode);
         int sim;
@@ -1166,7 +1378,7 @@ public class Launcher extends Activity {
         return getString(d == ServiceState.STATE_OUT_OF_SERVICE ? R.string.no_service : R.string.no_signal);
     }
 
-    /** Small clock above the notification list (in the original the header into which the big clock shrinks). */
+    /** A small clock above the notification list, sitting just over the first row. */
     final class Header extends View {
         final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         final float k;
@@ -1177,8 +1389,28 @@ public class Launcher extends Activity {
             float y = (Ui.HEAD - (list.selected() + 1) * Ui.ROW_H + Ui.ROW_H * 0.72f) * k;
             if (y < 20 * k) return;
             Date d = new Date();
-            p.setTextSize(Ui.ROW_T * k); p.setColor(Ui.DIM);
+            p.setTextSize(Ui.ROW_T * k);
+            p.setColor(Ui.DIM);
             c.drawText(Ui.fit(p, time(d) + "   " + weekday(d) + " " + date(d), getWidth() - Ui.ROW_X - 4), Ui.ROW_X, y, p);
         }
     }
+
+    // ============================================================= extension points (Bold overrides)
+
+    /** Always show the grid instead of the list views. */
+    boolean gridAlways() { return false; }
+
+    boolean inGrid() { return gridAlways() || menu.view() == Menu.GRID; }
+
+    /** Draw an own idle screen; false = use {@link Clock}'s default. */
+    boolean drawIdle(Canvas c, View v) { return false; }
+
+    /** Add extra rows to the status menu. */
+    void statusExtra(List<Ui.Item> rows) { }
+
+    /** Handle a tap on an extra status row (true = handled). */
+    boolean statusToggle(String k) { return false; }
+
+    /** Read extra data on scan()'s background thread. */
+    void scanExtra(Context c) { }
 }
