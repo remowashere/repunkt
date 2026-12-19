@@ -1,4 +1,4 @@
-package gh.remowashere.bold;
+package com.repunkt.bold;
 
 import android.app.Activity;
 import android.app.AlarmManager;
@@ -37,7 +37,7 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
-import gh.remowashere.ui.Ui;
+import com.repunkt.ui.Ui;
 import java.io.File;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;

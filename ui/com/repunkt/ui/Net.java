@@ -1,4 +1,4 @@
-package gh.remowashere.ui;
+package com.repunkt.ui;
 
 import android.content.Context;
 import android.content.SharedPreferences;

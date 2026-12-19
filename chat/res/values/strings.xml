@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Chat</string>
+    <string name="write_message">Write a message</string>
+    <string name="not_set_up">Not set up yet.\nPut %1$s with url= and token= in Download/.</string>
+    <string name="no_access">No access (token)</string>
+    <string name="blocked_by_access">Blocked by Cloudflare Access</string>
+    <string name="no_connection">No connection</string>
+    <string name="no_chats">No chats</string>
+    <string name="voice_message">Voice message</string>
+    <string name="photo">Photo</string>
+    <string name="video">Video</string>
+    <string name="locked">Not readable yet</string>
+    <string name="start_of_chat">Start of the chat</string>
+    <string name="loading">Loading…</string>
+    <string name="play">Play</string>
+    <string name="view_photo">View photo</string>
+    <string name="reply">Reply</string>
+    <string name="record_voice">Record voice message</string>
+    <string name="refresh">Refresh</string>
+    <string name="refreshing">Refreshing…</string>
+    <string name="please_enter_message">Please enter a message</string>
+    <string name="sending">Sending…</string>
+    <string name="not_sent">Not sent, draft kept</string>
+    <string name="mic_unavailable">Microphone not available</string>
+    <string name="too_short">Too short, not sent</string>
+    <string name="playing">Playing… (Back: stop)</string>
+    <string name="stopped">Stopped</string>
+    <string name="not_playable">Cannot play</string>
+    <string name="not_viewable">Cannot show</string>
+    <string name="discarded">Discarded</string>
+    <string name="record_hint">Dot: send · Back: discard</string>
+    <string name="dictate">Dictate (speech to text)</string>
+    <string name="dictate_hint">Release/Dot: done · Back: cancel</string>
+    <string name="transcribing">Transcribing…</string>
+    <string name="transcribe_failed">Transcription failed</string>
+    <string name="transcribe_empty">Nothing understood</string>
+    <plurals name="new_messages">
+        <item quantity="one">%1$d new message</item>
+        <item quantity="other">%1$d new messages</item>
+    </plurals>
+    <!-- shared classes (ui/) -->
+    <string name="common_no_access">No access</string>
+    <string name="common_no_gps">No GPS reception</string>
+    <string name="common_no_wifi_no_cell">No Wi-Fi and no network in range</string>
+    <string name="common_not_mapped">This place is not mapped</string>
+    <string name="common_locating_unreachable">Location service unreachable</string>
+    <string name="common_no_connection">No connection</string>
+    <string name="common_no_server">No server set up (MP02/server.txt)</string>
+    <string name="common_home">Home</string>
+</resources>

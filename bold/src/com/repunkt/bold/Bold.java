@@ -1,4 +1,4 @@
-package gh.remowashere.bold;
+package com.repunkt.bold;
 
 import android.content.Context;
 import android.content.Intent;
@@ -16,7 +16,7 @@ import android.provider.Settings;
 import android.telephony.TelephonyManager;
 import android.text.format.DateFormat;
 import android.view.View;
-import gh.remowashere.ui.Ui;
+import com.repunkt.ui.Ui;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
@@ -32,10 +32,10 @@ import java.util.List;
  * from the Android calendar, weather from /sdcard/MP02/wetter.txt (written by the Weather app).
  * No network, no persistent service: read in scan() (return, screen on, changes) and at most
  * every 10 minutes on the minute; drawn only on the minute and on changes.
- * Demo data (only for screenshots, shown as DEMO): adb shell am start -n gh.remowashere.bold/.Bold --ez demo true [--ei gesicht 0-5]
+ * Demo data (only for screenshots, shown as DEMO): adb shell am start -n com.repunkt.bold/.Bold --ez demo true [--ei gesicht 0-5]
  */
 public class Bold extends Launcher {
-    static final String CHAT = "de.schlenstedt.mp02.chat";
+    static final String CHAT = "com.repunkt.chat";
 
     final Faces.Status status = new Faces.Status();
     Faces faces;

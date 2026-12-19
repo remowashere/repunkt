@@ -1,4 +1,4 @@
-package gh.remowashere.bold;
+package com.repunkt.bold;
 
 import android.content.Context;
 import android.graphics.Canvas;
@@ -6,7 +6,7 @@ import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
-import gh.remowashere.ui.Ui;
+import com.repunkt.ui.Ui;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;

@@ -1,4 +1,4 @@
-package gh.remowashere.bold;
+package com.repunkt.bold;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;

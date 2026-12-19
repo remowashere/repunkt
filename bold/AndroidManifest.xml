@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Bold: our own keypad launcher for the MP02 (app grid + phonefaces). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="gh.remowashere.bold" android:versionCode="1" android:versionName="1.0">
+    package="com.repunkt.bold" android:versionCode="1" android:versionName="1.0">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="27" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.READ_CALL_LOG" />

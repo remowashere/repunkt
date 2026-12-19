@@ -1,4 +1,4 @@
-package gh.remowashere.ui;
+package com.repunkt.ui;
 
 import android.os.Environment;
 import java.io.ByteArrayOutputStream;

@@ -57,11 +57,11 @@ documented.
 | App | What it is | Status |
 |-----|------------|--------|
 | **[Bold](bold/)** | Keypad launcher: app grid, phonefaces, T9 search | ✅ in `bold/` |
-| **Chat** | Matrix client (via a self-hosted gateway + bridges) | planned |
+| **[Chat](chat/)** | Matrix client (via a self-hosted gateway + bridges) | ✅ in `chat/` |
 | **gateway** | Server-side Matrix bridge the Chat app talks to | planned |
 
 Each app is our own work. They share a small UI layer, [`ui/`](ui/)
-(`gh.remowashere.ui.Ui`), that draws the MP02's keypad-menu style.
+(`com.repunkt.ui.Ui`), that draws the MP02's keypad-menu style.
 
 ### Building
 

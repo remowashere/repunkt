@@ -1,4 +1,4 @@
-package gh.remowashere.bold;
+package com.repunkt.bold;
 
 import android.content.Context;
 import android.graphics.Canvas;
@@ -10,7 +10,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.os.SystemClock;
 import android.view.View;
-import gh.remowashere.ui.Ui;
+import com.repunkt.ui.Ui;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -175,7 +175,7 @@ final class Grid extends View {
     static int icon(String pkg) {
         switch (pkg) {
             case "de.schlenstedt.mp02.telefon": case "com.android.dialer": return R.drawable.ic_phone;
-            case "de.schlenstedt.mp02.chat": return R.drawable.ic_chat;
+            case "com.repunkt.chat": return R.drawable.ic_chat;
             case "de.schlenstedt.mp02.nachrichten": case "com.android.mms": return R.drawable.ic_sms;
             case "de.schlenstedt.mp02.kontakte": case "com.android.contacts": return R.drawable.ic_contacts;
             case "de.schlenstedt.mp02.kalender": case "ch.punkt.mp02.calendar": return R.drawable.ic_calendar;

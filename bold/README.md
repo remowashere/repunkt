@@ -12,7 +12,7 @@ already on the device and never goes online.
 
 |  |  |
 |---|---|
-| App | **Bold** · package `gh.remowashere.bold` |
+| App | **Bold** · package `com.repunkt.bold` |
 | Phone | Punkt MP02 (1st generation), Android 8.1 Go, 320×240, keys only |
 | Needs | an unlocked MP02 and `adb` (see [the hack](../hack/)); the build setup below |
 | Online | never — Bold only shows what is already on the phone |
@@ -104,7 +104,7 @@ tools (see the [repunkt README](../README.md) for the toolchain):
 ```sh
 BUILD_TOOLS=36.0.0 JAVA_HOME=/opt/homebrew/opt/openjdk@17 bash bold/build.sh   # → bold/build/bold.apk
 adb install -r bold/build/bold.apk
-adb shell pm grant gh.remowashere.bold android.permission.READ_CALENDAR
+adb shell pm grant com.repunkt.bold android.permission.READ_CALENDAR
 ```
 
 **Make Bold your home screen.** Press Home on the phone, select *Bold* and then
@@ -117,7 +117,7 @@ Home and choose one.
 ### Screenshots with demo data
 
 ```sh
-adb shell am start -n gh.remowashere.bold/.Bold --ez demo true --ei gesicht 0   # 0–5: Swiss … The Gate
+adb shell am start -n com.repunkt.bold/.Bold --ez demo true --ei gesicht 0   # 0–5: Swiss … The Gate
 ```
 
 Demo data is marked "DEMO" and ends with the next press of Home.
