@@ -1,0 +1,17 @@
+# Example: run repunkt-bank behind your own HTTPS reverse proxy. The phone must never reach it over plain HTTP
+# across the internet.
+services:
+  repunkt-bank:
+    build: .                        # this folder
+    restart: unless-stopped
+    environment:
+      BANK_BUNQ_BASE: production
+      # BANK_IP_HEADER: CF-Connecting-IP   # only if a proxy in front sets this header (X-Real-IP for nginx)
+      BANK_PAYMENTS: "0"            # "1" turns payments on; set a PIN first: docker compose run --rm -T repunkt-bank pin
+      BANK_DAILY_LIMIT: "1000"      # euro per day to known payees; above it, or to new ones: draft payment
+      # BANK_STT_URL: http://whisper:8000   # OpenAI-compatible transcription server for dictation
+    volumes:
+      - ./data:/data                # bunq connection state and phone tokens (owned by uid 65532)
+      - ./bunq.key:/run/bunq.key:ro # your bunq API key, chmod 600, readable by uid 65532
+    ports:
+      - "127.0.0.1:8172:8172"       # only for the reverse proxy on the same host; adjust if it runs elsewhere

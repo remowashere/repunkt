@@ -102,6 +102,11 @@ public final class Ui {
 
         /** Optional one-line key hint, shown along the bottom when set. */
         public String hint = "";
+        /**
+         * When true the focused row shows its right-hand value on the line below (white, right-aligned)
+         * instead of beside the large text, so long names are not cut short. Other rows are unchanged.
+         */
+        public boolean rightBelow;
         private String message = "";  // transient status, shown for a while then fades
         private long messageAt;
         private static final long MESSAGE_MS = 4000;
@@ -177,6 +182,7 @@ public final class Ui {
         private int subLines(float w) {
             Item cur = current();
             if (cur == null || cur.sub == null || cur.sub.isEmpty()) return 0;
+            if (rightBelow) return 1;
             Paint q = new Paint(p);
             q.setTextSize(ROW_T * 0.8f * k);
             return wrap(q, cur.sub, w - ROW_X - 6).length;
@@ -213,6 +219,16 @@ public final class Ui {
                 float y;
                 if (i == sel) {
                     y = top + FOCUS_H * k * 0.74f;
+                    if (rightBelow) {
+                        float rb = right(c, it, w, y + 24 * k, ROW_T * k, FG);
+                        p.setTextSize(FOCUS_T * k); p.setColor(FG);
+                        c.drawText(fit(p, it.text, w - FOCUS_X - 6), FOCUS_X, y, p);
+                        if (it.sub != null && !it.sub.isEmpty()) { // one line, shortened, beside the value
+                            p.setTextSize(ROW_T * 0.8f * k); p.setColor(DIM);
+                            c.drawText(fit(p, it.sub, w - ROW_X - 6 - rb), ROW_X, y + 24 * k, p);
+                        }
+                        continue;
+                    }
                     float rb = right(c, it, w, y, FOCUS_T * 0.8f * k, FG);
                     p.setTextSize(FOCUS_T * k); p.setColor(FG);
                     c.drawText(fit(p, it.text, w - FOCUS_X - 6 - rb), FOCUS_X, y, p);

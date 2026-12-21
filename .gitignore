@@ -41,3 +41,6 @@ shots/
 # local symlinks to a shared SDK / signing key (never commit)
 /sdk
 /keys
+
+# bank service state (bunq tokens, RSA key, phone tokens)
+bank-server/data/
