@@ -18,7 +18,7 @@ final class Counter extends BroadcastReceiver {
     static final String ACTION = "android.intent.action.BADGE_COUNT_UPDATE";
     static volatile Runnable onChange;
 
-    static SharedPreferences sp(Context c) { return c.getSharedPreferences("zaehler", Context.MODE_PRIVATE); }
+    static SharedPreferences sp(Context c) { return c.getSharedPreferences("counters", Context.MODE_PRIVATE); }
 
     static int count(Context c, String pkg) { return sp(c).getInt(pkg, 0); }
 

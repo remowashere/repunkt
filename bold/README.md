@@ -117,7 +117,7 @@ Home and choose one.
 ### Screenshots with demo data
 
 ```sh
-adb shell am start -n com.repunkt.bold/.Bold --ez demo true --ei gesicht 0   # 0–5: Swiss … The Gate
+adb shell am start -n com.repunkt.bold/.Bold --ez demo true --ei face 0   # 0–5: Swiss … The Gate
 ```
 
 Demo data is marked "DEMO" and ends with the next press of Home.

@@ -32,7 +32,7 @@ import java.util.List;
  * from the Android calendar, weather from /sdcard/MP02/wetter.txt (written by the Weather app).
  * No network, no persistent service: read in scan() (return, screen on, changes) and at most
  * every 10 minutes on the minute; drawn only on the minute and on changes.
- * Demo data (only for screenshots, shown as DEMO): adb shell am start -n com.repunkt.bold/.Bold --ez demo true [--ei gesicht 0-5]
+ * Demo data (only for screenshots, shown as DEMO): adb shell am start -n com.repunkt.bold/.Bold --ez demo true [--ei face 0-5]
  */
 public class Bold extends Launcher {
     static final String CHAT = "com.repunkt.chat";
@@ -55,18 +55,20 @@ public class Bold extends Launcher {
     void showDemo(Intent i) {
         if (i == null) return;
         demo = i.getBooleanExtra("demo", false); // only while started that way: every Home ends the demo
-        if (i.hasExtra("gesicht")) home.edit().putInt("gesicht", Math.max(0, Math.min(Faces.COUNT - 1, i.getIntExtra("gesicht", 0)))).commit();
+        if (i.hasExtra("face")) home.edit().putInt("face", Math.max(0, Math.min(Faces.COUNT - 1, i.getIntExtra("face", 0)))).commit();
         if (clock != null) clock.invalidate();
     }
 
     @Override boolean gridAlways() { return true; }
 
     int face() {
-        if (!home.contains("gesichter5") ) { // migration from six to five faces (Modular removed)
+        if (!home.contains("face") && home.contains("gesicht")) {
+            // settings of older builds: the face under its old key, and before that six faces (Modular removed)
             int old = home.getInt("gesicht", 4);
-            home.edit().putInt("gesicht", old == 4 ? Faces.SIGNATURE : old == 5 ? Faces.ADAPTIVE : old == 3 ? Faces.SIGNATURE : old).putBoolean("gesichter5", true).commit();
+            if (!home.contains("gesichter5")) old = old == 4 ? Faces.SIGNATURE : old == 5 ? Faces.ADAPTIVE : old == 3 ? Faces.SIGNATURE : old;
+            home.edit().putInt("face", old).remove("gesicht").remove("gesichter5").commit();
         }
-        return Math.max(0, Math.min(Faces.COUNT - 1, home.getInt("gesicht", Faces.SIGNATURE)));
+        return Math.max(0, Math.min(Faces.COUNT - 1, home.getInt("face", Faces.SIGNATURE)));
     }
 
     @Override boolean drawIdle(Canvas c, View v) {
@@ -172,12 +174,12 @@ public class Bold extends Launcher {
     @Override void statusExtra(List<Ui.Item> it) {
         String[] n = getResources().getStringArray(R.array.face_names);
         int g = face();
-        it.add(new Ui.Item(getString(R.string.face_is, n[g]), getString(R.string.face_next, n[(g + 1) % n.length]), "gesicht"));
+        it.add(new Ui.Item(getString(R.string.face_is, n[g]), getString(R.string.face_next, n[(g + 1) % n.length]), "face"));
     }
 
     @Override boolean statusToggle(String k) {
-        if (!"gesicht".equals(k)) return false;
-        home.edit().putInt("gesicht", (face() + 1) % Faces.COUNT).commit();
+        if (!"face".equals(k)) return false;
+        home.edit().putInt("face", (face() + 1) % Faces.COUNT).commit();
         clock.invalidate();
         return true;
     }

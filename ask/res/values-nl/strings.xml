@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Vraag</string>
+    <string name="not_set_up">Nog niet ingesteld.\nZet %1$s met url= en token= in Download/.</string>
+    <string name="listening">Luisteren…\nLaat 1 los (of druk Punt) als je klaar bent</string>
+    <string name="thinking">Even denken…</string>
+    <string name="too_short">Te kort. Houd 1 ingedrukt terwijl je praat.</string>
+    <string name="no_mic">Geen toegang tot de microfoon.</string>
+    <string name="hint_answer">1 vast: vervolgvraag · 0: nieuw · Terug: sluiten</string>
+    <string name="hint_start">Houd 1 ingedrukt en stel je vraag</string>
+    <string name="error">Er ging iets mis: %1$s</string>
+    <string name="offline">Geen verbinding met de server.</string>
+    <string name="loading">Laden…</string>
+    <string name="empty">Nog geen gesprekken.\nHoud 1 ingedrukt en stel een vraag.</string>
+    <string name="hint_list">Punt: openen · 1 vast: nieuwe vraag · #: wissen</string>
+    <string name="hint_conv">1 vast: vervolgvraag · #: wissen · Terug: lijst</string>
+    <string name="listening_more">Vervolgvraag…\nLaat 1 los (of druk Punt) als je klaar bent</string>
+    <string name="delete_confirm">Druk nog eens # om te wissen</string>
+    <string name="deleted">Gewist</string>
+    <string name="yesterday">gisteren</string>
+    <plurals name="questions"><item quantity="one">%d vraag</item><item quantity="other">%d vragen</item></plurals>
+</resources>

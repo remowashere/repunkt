@@ -42,5 +42,8 @@ shots/
 /sdk
 /keys
 
-# bank service state (bunq tokens, RSA key, phone tokens)
-bank-server/data/
+# Bunq Server state (bunq tokens, RSA key, phone tokens)
+bunq-server/data/
+
+# agent service state (phone tokens, usage)
+agent-server/data/

@@ -1088,6 +1088,16 @@ public class Launcher extends Activity {
      * 3 new note, 4 new contact, 5 voicemail, 6 app, 7 Bluetooth, 8 Wi-Fi, 9 tethering. With no Punkt
      * entry, fall back to our own contacts app's speed dial (Settings.Global mp02_kurzN, same as the dialer).
      */
+    /** Starts Ask listening while 1 is still held; false when Ask is not installed. */
+    boolean ask() {
+        Intent v = start("com.repunkt.ask");
+        if (v == null) return false;
+        v.putExtra("listen", true);
+        v.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try { startActivity(v); } catch (Exception e) { return false; }
+        return true;
+    }
+
     void speedDial(int n) {
         if (n == 1) { voicemail(); return; }
         String s = null;
@@ -1238,6 +1248,7 @@ public class Launcher extends Activity {
         }
         char z = digit(c);
         if (z == '0') { dial("+"); return true; }
+        if (z == '1' && ask()) return true; // hold 1 = ask a question (the Ask app), when it is installed
         if (z >= '1' && z <= '9') { speedDial(z - '0'); return true; }
         return super.onKeyLongPress(c, e);
     }

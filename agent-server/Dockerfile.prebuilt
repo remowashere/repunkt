@@ -1,0 +1,10 @@
+# repunkt-agent from a binary built elsewhere (GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o repunkt-agent .),
+# for hosts that should not compile the SDK themselves (it needs a lot of memory).
+FROM gcr.io/distroless/static-debian12:nonroot
+COPY repunkt-agent /repunkt-agent
+USER nonroot
+ENV AGENT_DATA=/data AGENT_LISTEN=:8173 AGENT_ANTHROPIC_KEY_FILE=/run/anthropic.key
+VOLUME /data
+EXPOSE 8173
+ENTRYPOINT ["/repunkt-agent"]
+CMD ["serve"]

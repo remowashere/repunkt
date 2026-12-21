@@ -1,0 +1,19 @@
+# Example: run repunkt-agent behind your own HTTPS reverse proxy. The phone must never reach it over plain
+# HTTP across the internet.
+services:
+  repunkt-agent:
+    build: .                              # this folder
+    restart: unless-stopped
+    environment:
+      AGENT_MODEL: claude-opus-5-5
+      AGENT_EFFORT: low                   # short spoken questions: low is quick and cheap
+      AGENT_WEB_SEARCH: "1"               # "0": no web search
+      AGENT_DAILY_LIMIT: "100"            # questions per day
+      AGENT_STT_URL: http://whisper:8000  # OpenAI-compatible transcription server
+      # AGENT_STT_LOCAL: "1"              # faster-whisper: also send its VAD option
+      # AGENT_IP_HEADER: CF-Connecting-IP # only if a proxy in front sets this header
+    volumes:
+      - ./data:/data                      # phone tokens and usage per day (owned by uid 65532)
+      - ./anthropic.key:/run/anthropic.key:ro  # your API key, chmod 600, readable by uid 65532
+    ports:
+      - "127.0.0.1:8173:8173"

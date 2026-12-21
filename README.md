@@ -60,8 +60,10 @@ documented.
 | **[Chat](chat/)** | Matrix client (via a self-hosted gateway + bridges) | ✅ in `chat/` |
 | **[helper](helper/)** | Accessibility service: hardware message button → Chat | ✅ in `helper/` |
 | **[gateway](gateway/)** | Server-side Matrix session the Chat app talks to (Go) | ✅ in `gateway/` |
-| **[Bank](bank/)** | bunq balances, transactions and transfers (typed or dictated) | ✅ in `bank/` |
-| **[bank-server](bank-server/)** | Holds the bunq key; PIN, limits and drafts for the Bank app (Go) | ✅ in `bank-server/` |
+| **[Bunq](bunq/)** | bunq balances, transactions and transfers (typed or dictated) | ✅ in `bunq/` |
+| **[Bunq Server](bunq-server/)** | Holds the bunq API key; PIN, limits and drafts for the Bunq app (Go, bunq only) | ✅ in `bunq-server/` |
+| **[Ask](ask/)** | Hold 1 on the home screen, ask Claude a question by voice; saved conversations | ✅ in `ask/` |
+| **[agent-server](agent-server/)** | Speech to text + Claude (web search, "about me", reminders via maubot) for Ask (Go) | ✅ in `agent-server/` |
 
 Each app is our own work. They share a small UI layer, [`ui/`](ui/)
 (`com.repunkt.ui.Ui`), that draws the MP02's keypad-menu style.
