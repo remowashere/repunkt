@@ -11,6 +11,8 @@ import (
 	"io"
 	"mime/multipart"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -37,9 +39,14 @@ func (s *server) transcribe(ctx context.Context, audio []byte, mime string) (str
 	if s.cfg.STTModel != "" {
 		_ = mw.WriteField("model", s.cfg.STTModel)
 	}
-	_ = mw.WriteField("language", "nl")
+	if s.cfg.STTLang != "" {
+		_ = mw.WriteField("language", s.cfg.STTLang) // empty: the recogniser detects the language
+	}
 	if s.cfg.STTLocal {
 		_ = mw.WriteField("vad_filter", "true") // faster-whisper only: strip silence
+		if w := s.cfg.vocabulary(); w != "" {
+			_ = mw.WriteField("hotwords", w) // faster-whisper only: names it should hear right
+		}
 	}
 	_ = mw.WriteField("response_format", "json")
 	if err := mw.Close(); err != nil {
@@ -69,4 +76,30 @@ func (s *server) transcribe(ctx context.Context, audio []byte, mime string) (str
 		return "", err
 	}
 	return strings.TrimSpace(out.Text), nil
+}
+
+// vocabulary: words the recogniser should prefer (names of people and places it tends to mishear),
+// from AGENT_STT_HOTWORDS and data/words.txt (one per line), as one comma-separated string.
+func (c config) vocabulary() string {
+	var words []string
+	seen := map[string]bool{}
+	add := func(w string) {
+		w = strings.TrimSpace(w)
+		if w != "" && !strings.HasPrefix(w, "#") && !seen[strings.ToLower(w)] {
+			seen[strings.ToLower(w)] = true
+			words = append(words, w)
+		}
+	}
+	for _, w := range strings.Split(c.STTHotwords, ",") {
+		add(w)
+	}
+	if b, err := os.ReadFile(filepath.Join(c.DataDir, "words.txt")); err == nil {
+		for _, w := range strings.Split(string(b), "\n") {
+			add(w)
+		}
+	}
+	if len(words) > 100 {
+		words = words[:100]
+	}
+	return strings.Join(words, ", ")
 }

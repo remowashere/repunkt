@@ -15,6 +15,8 @@ MP02 "Ask" ──HTTPS + token──> repunkt-agent ──> speech to text (Open
   "What do you know about me?" to hear it, "Forget the last one" to remove the last line. These are fixed
   phrases handled by the server (only the remembered sentence is tidied up by the model); Dutch phrases
   work too (see `profile.go`).
+- Speech: `AGENT_STT_LANG` (e.g. `nl`; empty = detect). Names the recogniser mishears go in
+  `AGENT_STT_HOTWORDS` (comma-separated) or `data/words.txt` (one per line); faster-whisper only.
 - Language: Claude answers in the language you speak. The server's own messages are in English, or
   translated when the phone's `Accept-Language` has a table in `i18n.go` (Dutch for now).
 - Reminders (optional): with `AGENT_GW_URL`, `AGENT_GW_TOKEN_FILE` and `AGENT_REMINDER_ROOM` set, Claude gets a

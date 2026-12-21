@@ -84,10 +84,13 @@ func (a *asker) setReminder(ctx context.Context, raw any) (string, bool) {
 	// the bot answers "I'll remind you …" or "Sorry, …" within a second or two
 	for i := 0; i < 8; i++ {
 		time.Sleep(750 * time.Millisecond)
-		reply, err := a.gwBotReply(ctx, sentAt)
+		replyID, reply, err := a.gwBotReply(ctx, sentAt)
 		if err != nil || reply == "" {
 			continue
 		}
+		// The bot's answer is a notice, but in an encrypted room the server cannot see that and counts
+		// it as a notification. Marking the room read keeps the phone quiet until the reminder itself.
+		a.gwMarkRead(ctx, replyID)
 		if strings.HasPrefix(reply, "I'll") {
 			return "reminder set for " + at.Format("Monday 2006-01-02 15:04") + ": " + text, false
 		}
@@ -131,27 +134,37 @@ func (a *asker) gwSend(ctx context.Context, body string) error {
 	return nil
 }
 
-// gwBotReply: the newest message in the room not sent by the user, after since.
-func (a *asker) gwBotReply(ctx context.Context, since time.Time) (string, error) {
+func (a *asker) gwMarkRead(ctx context.Context, eventID string) {
+	res, err := a.gw(ctx, "POST", "/v1/rooms/"+url.PathEscape(a.cfg.ReminderRoom)+"/read", map[string]string{"event": eventID})
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "reminder: mark read:", err)
+		return
+	}
+	res.Body.Close()
+}
+
+// gwBotReply: the newest message in the room not sent by the user, after since (event id, text).
+func (a *asker) gwBotReply(ctx context.Context, since time.Time) (string, string, error) {
 	res, err := a.gw(ctx, "GET", "/v1/rooms/"+url.PathEscape(a.cfg.ReminderRoom)+"/messages?limit=5", nil)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	defer res.Body.Close()
 	var out struct {
 		Messages []struct {
+			ID   string `json:"id"`
 			TS   int64  `json:"ts"`
 			Own  bool   `json:"own"`
 			Body string `json:"body"`
 		} `json:"messages"`
 	}
 	if err := json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(&out); err != nil {
-		return "", err
+		return "", "", err
 	}
-	for _, m := range out.Messages {
+	for _, m := range out.Messages { // oldest first: the first answer after our command
 		if !m.Own && m.TS >= since.Add(-2*time.Second).UnixMilli() {
-			return strings.TrimSpace(m.Body), nil
+			return m.ID, strings.TrimSpace(m.Body), nil
 		}
 	}
-	return "", errors.New("no reply yet")
+	return "", "", errors.New("no reply yet")
 }

@@ -25,20 +25,22 @@ import (
 )
 
 type config struct {
-	Listen     string
-	DataDir    string
-	APIKey     string
-	Model      string
-	Effort     string
-	WebSearch  bool
-	SearchTool string // "basic" (web_search_20250305) or "dynamic" (web_search_20260318)
-	SearchMax  int    // searches per question
-	DailyLimit int    // questions per day
-	IPHeader   string
-	STTURL     string
-	STTKey     string
-	STTModel   string
-	STTLocal   bool
+	Listen      string
+	DataDir     string
+	APIKey      string
+	Model       string
+	Effort      string
+	WebSearch   bool
+	SearchTool  string // "basic" (web_search_20250305) or "dynamic" (web_search_20260318)
+	SearchMax   int    // searches per question
+	DailyLimit  int    // questions per day
+	IPHeader    string
+	STTURL      string
+	STTKey      string
+	STTModel    string
+	STTLocal    bool
+	STTLang     string // AGENT_STT_LANG, e.g. "nl"; empty = detect
+	STTHotwords string // AGENT_STT_HOTWORDS, comma-separated; data/words.txt adds more
 
 	// reminders through the mp02-gateway and the maubot reminder bot (empty = off)
 	GWURL        string
@@ -57,17 +59,19 @@ func env(k, def string) string {
 
 func loadConfig() config {
 	c := config{
-		Listen:    env("AGENT_LISTEN", ":8173"),
-		DataDir:   env("AGENT_DATA", "data"),
-		APIKey:    os.Getenv("ANTHROPIC_API_KEY"),
-		Model:     env("AGENT_MODEL", "claude-opus-5-5"),
-		Effort:    env("AGENT_EFFORT", "low"),
-		WebSearch: env("AGENT_WEB_SEARCH", "1") == "1",
-		IPHeader:  os.Getenv("AGENT_IP_HEADER"),
-		STTURL:    os.Getenv("AGENT_STT_URL"),
-		STTKey:    os.Getenv("AGENT_STT_KEY"),
-		STTModel:  os.Getenv("AGENT_STT_MODEL"),
-		STTLocal:  os.Getenv("AGENT_STT_LOCAL") == "1",
+		Listen:      env("AGENT_LISTEN", ":8173"),
+		DataDir:     env("AGENT_DATA", "data"),
+		APIKey:      os.Getenv("ANTHROPIC_API_KEY"),
+		Model:       env("AGENT_MODEL", "claude-opus-5-5"),
+		Effort:      env("AGENT_EFFORT", "low"),
+		WebSearch:   env("AGENT_WEB_SEARCH", "1") == "1",
+		IPHeader:    os.Getenv("AGENT_IP_HEADER"),
+		STTURL:      os.Getenv("AGENT_STT_URL"),
+		STTKey:      os.Getenv("AGENT_STT_KEY"),
+		STTModel:    os.Getenv("AGENT_STT_MODEL"),
+		STTLocal:    os.Getenv("AGENT_STT_LOCAL") == "1",
+		STTLang:     os.Getenv("AGENT_STT_LANG"),
+		STTHotwords: os.Getenv("AGENT_STT_HOTWORDS"),
 
 		GWURL:        os.Getenv("AGENT_GW_URL"),
 		GWToken:      os.Getenv("AGENT_GW_TOKEN"),
