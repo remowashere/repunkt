@@ -463,17 +463,20 @@ public class MainActivity extends Activity {
     // --- keys
 
     @Override public boolean onKeyDown(int c, KeyEvent e) {
+        if (c == KeyEvent.KEYCODE_BACK) {
+            android.util.Log.d("ask", "back down mode=" + mode + " repeat=" + e.getRepeatCount());
+            e.startTracking();
+            return true; // acted on when released (onKeyUp), which also arrives when the press itself got lost
+        }
         switch (mode) {
             case LISTEN:
                 if (c == KeyEvent.KEYCODE_DPAD_CENTER || c == KeyEvent.KEYCODE_ENTER) { finishListening(); return true; }
-                if (c == KeyEvent.KEYCODE_BACK) { stopRecorder(true); back(); return true; }
                 return true; // swallow other keys while listening; releasing 1 ends it
             case THINK: case DOING:
-                return c != KeyEvent.KEYCODE_BACK || super.onKeyDown(c, e);
+                return true;
             case CONFIRM:
                 if (e.getRepeatCount() > 0) return true; // a held key never confirms
                 if (c == KeyEvent.KEYCODE_DPAD_CENTER || c == KeyEvent.KEYCODE_ENTER) { confirmProposal(); return true; }
-                if (c == KeyEvent.KEYCODE_BACK) { dropProposal(); return true; }
                 return true; // every other key: nothing
             case LIST:
                 switch (c) {
@@ -493,7 +496,6 @@ public class MainActivity extends Activity {
                     case KeyEvent.KEYCODE_DPAD_UP: scroll.smoothScrollBy(0, -page); return true;
                     case KeyEvent.KEYCODE_DPAD_DOWN: scroll.smoothScrollBy(0, page); return true;
                     case KeyEvent.KEYCODE_POUND: if (!conv.isEmpty()) deleteAsked(conv); return true;
-                    case KeyEvent.KEYCODE_BACK: newConversation(); mode = MESSAGE; loadList(); return true;
                 }
                 break;
             }
@@ -511,7 +513,24 @@ public class MainActivity extends Activity {
         return super.onKeyLongPress(c, e);
     }
 
+    /** Back, per screen: stop listening, drop a proposal, leave a conversation, or close the app. */
+    void goBack() {
+        switch (mode) {
+            case LISTEN: stopRecorder(true); back(); break;
+            case CONFIRM: dropProposal(); break;
+            case CONV: newConversation(); mode = MESSAGE; loadList(); break;
+            default: finish(); // list, messages, and while thinking (the answer is kept on the server)
+        }
+    }
+
+    @Override public void onBackPressed() { goBack(); }
+
     @Override public boolean onKeyUp(int c, KeyEvent e) {
+        if (c == KeyEvent.KEYCODE_BACK) {
+            android.util.Log.d("ask", "back up mode=" + mode + " canceled=" + e.isCanceled());
+            if (!e.isCanceled()) goBack();
+            return true;
+        }
         // the release of 1 may arrive here without its press: Bold saw the press and started us
         if (c == KeyEvent.KEYCODE_1 && mode == LISTEN) { finishListening(); return true; }
         if (c == KeyEvent.KEYCODE_1) return true;
