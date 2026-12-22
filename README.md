@@ -64,6 +64,7 @@ documented.
 | **[Bunq Server](bunq-server/)** | Holds the bunq API key; PIN, limits and drafts for the Bunq app (Go, bunq only) | ✅ in `bunq-server/` |
 | **[Ask](ask/)** | Hold 1 on the home screen, ask Claude a question by voice; saved conversations | ✅ in `ask/` |
 | **[agent-server](agent-server/)** | Speech to text + Claude (web search, "about me", reminders via maubot) for Ask (Go) | ✅ in `agent-server/` |
+| **[Teslakey](teslakey/)** | BLE phone key for a Tesla: pair, drive, unlock/lock (Tesla's vehicle-command protocol) | ✅ in `teslakey/` |
 
 Each app is our own work. They share a small UI layer, [`ui/`](ui/)
 (`com.repunkt.ui.Ui`), that draws the MP02's keypad-menu style.
