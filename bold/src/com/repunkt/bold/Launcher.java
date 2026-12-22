@@ -103,7 +103,7 @@ public class Launcher extends Activity {
         {"Calendar", "de.schlenstedt.mp02.kalender", "ch.punkt.mp02.calendar"},
         {"Maps", "de.schlenstedt.mp02.karte"},
         {"Weather", "de.schlenstedt.mp02.wetter"},
-        {"Listen", "de.schlenstedt.mp02.hoeren"},
+        {"Music", "com.repunkt.music", "de.schlenstedt.mp02.hoeren"},
         {"Lists", "de.schlenstedt.mp02.listen"},
         {"Dictation", "de.schlenstedt.mp02.diktat"},
         {"Focus", "de.schlenstedt.mp02.fokus"},

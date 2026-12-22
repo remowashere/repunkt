@@ -195,7 +195,7 @@ final class Grid extends View {
             case "com.android.settings": return R.drawable.ic_system;
             case "com.android.calculator2": return R.drawable.ic_calculator;
             case "com.android.gallery3d": return R.drawable.ic_gallery;
-            case "com.android.music": return R.drawable.ic_music;
+            case "com.repunkt.music": case "com.android.music": return R.drawable.ic_music;
             case "at.bitfire.davdroid": return R.drawable.ic_sync;
             case "org.fdroid.fdroid": return R.drawable.ic_store;
             case "ch.punkt.mp02.appmgr": return R.drawable.ic_apps;

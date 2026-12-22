@@ -65,6 +65,7 @@ documented.
 | **[Ask](ask/)** | Hold 1 on the home screen, ask Claude a question by voice; saved conversations | ✅ in `ask/` |
 | **[agent-server](agent-server/)** | Speech to text + Claude (web search, "about me", reminders via maubot) for Ask (Go) | ✅ in `agent-server/` |
 | **[Teslakey](teslakey/)** | BLE phone key for a Tesla: pair, drive, unlock/lock (Tesla's vehicle-command protocol) | ✅ in `teslakey/` |
+| **[Music](music/)** | Albums (album → CD → tracks), audiobooks, radio and live Dutch pirate stations (Piraten.FM) | ✅ in `music/` |
 
 Each app is our own work. They share a small UI layer, [`ui/`](ui/)
 (`com.repunkt.ui.Ui`), that draws the MP02's keypad-menu style.
