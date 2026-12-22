@@ -46,6 +46,10 @@ type config struct {
 	GWURL        string
 	GWToken      string
 	ReminderRoom string
+
+	// home control through Homey's local API (empty = off); every action needs a confirm from the phone
+	HomeyURL string
+	HomeyKey string
 }
 
 var amsterdam, _ = time.LoadLocation("Europe/Amsterdam")
@@ -76,6 +80,9 @@ func loadConfig() config {
 		GWURL:        os.Getenv("AGENT_GW_URL"),
 		GWToken:      os.Getenv("AGENT_GW_TOKEN"),
 		ReminderRoom: os.Getenv("AGENT_REMINDER_ROOM"),
+
+		HomeyURL: os.Getenv("AGENT_HOMEY_URL"),
+		HomeyKey: os.Getenv("AGENT_HOMEY_KEY"),
 	}
 	c.DailyLimit, _ = strconv.Atoi(env("AGENT_DAILY_LIMIT", "100"))
 	c.SearchTool = env("AGENT_SEARCH_TOOL", "basic")
@@ -88,6 +95,11 @@ func loadConfig() config {
 	if f := os.Getenv("AGENT_GW_TOKEN_FILE"); c.GWToken == "" && f != "" {
 		if b, err := os.ReadFile(f); err == nil {
 			c.GWToken = strings.TrimSpace(string(b))
+		}
+	}
+	if f := os.Getenv("AGENT_HOMEY_KEY_FILE"); c.HomeyKey == "" && f != "" {
+		if b, err := os.ReadFile(f); err == nil {
+			c.HomeyKey = strings.TrimSpace(string(b))
 		}
 	}
 	return c
@@ -278,9 +290,20 @@ func serve(c config) error {
 		}
 		writeJSON(w, 200, map[string]any{"ok": true})
 	}))
+	mux.HandleFunc("POST /v1/home/confirm", s.auth(s.hHomeConfirm))
+	mux.HandleFunc("POST /v1/home/cancel", s.auth(func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			ID string `json:"id"`
+		}
+		_ = json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&in)
+		if s.ask.home != nil {
+			s.ask.home.cancel(in.ID)
+		}
+		writeJSON(w, 200, map[string]any{"ok": true})
+	}))
 	srv := &http.Server{Addr: c.Listen, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
-	fmt.Fprintf(os.Stderr, "repunkt-agent listening on %s (%s, effort %s, web search %v, %d questions/day)\n",
-		c.Listen, c.Model, c.Effort, c.WebSearch, c.DailyLimit)
+	fmt.Fprintf(os.Stderr, "repunkt-agent listening on %s (%s, effort %s, web search %v, %d questions/day, homey %v)\n",
+		c.Listen, c.Model, c.Effort, c.WebSearch, c.DailyLimit, s.ask.home != nil)
 	return srv.ListenAndServe()
 }
 
@@ -450,4 +473,28 @@ func (s *server) hConv(w http.ResponseWriter, r *http.Request) {
 		out[i] = shown{t.Q, t.A, t.At}
 	}
 	writeJSON(w, 200, map[string]any{"id": c.ID, "turns": out})
+}
+
+// hHomeConfirm: {"id": "..."} from the phone after the user pressed Punkt on a proposal; runs it once.
+func (s *server) hHomeConfirm(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		ID string `json:"id"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&in); err != nil || in.ID == "" {
+		writeErr(w, 400, "bad request")
+		return
+	}
+	if s.ask.home == nil {
+		writeErr(w, 404, tr(language(r), "Home control is not set up on this server."))
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	res, err := s.ask.home.confirm(ctx, in.ID)
+	if err != nil {
+		writeErr(w, 410, tr(language(r), "This proposal has expired. Ask again."))
+		return
+	}
+	fmt.Fprintf(os.Stderr, "home: confirmed %s\n%s\n", in.ID[:6], res)
+	writeJSON(w, 200, map[string]any{"result": res})
 }

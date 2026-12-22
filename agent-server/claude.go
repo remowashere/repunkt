@@ -36,10 +36,11 @@ type asker struct {
 	client anthropic.Client
 	cfg    config
 	store  *store // nil: nothing is kept (command-line test)
+	home   *homey // nil: no home control
 }
 
 func newAsker(cfg config, st *store) *asker {
-	return &asker{client: anthropic.NewClient(option.WithAPIKey(cfg.APIKey)), cfg: cfg, store: st}
+	return &asker{client: anthropic.NewClient(option.WithAPIKey(cfg.APIKey)), cfg: cfg, store: st, home: newHomey(cfg.HomeyURL, cfg.HomeyKey)}
 }
 
 type answer struct {
@@ -48,7 +49,15 @@ type answer struct {
 	Answer   string `json:"answer"`
 	Turns    int    `json:"turns"`
 	Searched int    `json:"searched,omitempty"`
+	// a home-control proposal the user has to confirm on the phone
+	Confirm *confirmView `json:"confirm,omitempty"`
 }
+
+const homePrompt = `Despite the line above about devices: you can see and control the user's home through Homey with the tools home_status and home_propose:
+lights, sockets, door locks, alarms and Homey flows. You never carry anything out yourself: home_propose only puts a
+proposal on the phone, and the user confirms it with a key press. So for "open the back door" or "garden lights on":
+check home_status, then propose; if it is unclear which device is meant, ask (name the candidates and their rooms).
+Never say an action is done; say what they are about to confirm.`
 
 func newID() string {
 	b := make([]byte, 12)
@@ -88,6 +97,9 @@ func (a *asker) ask(ctx context.Context, convID, question, lang string) (answer,
 	this := []json.RawMessage{userMsg}
 
 	system := []anthropic.BetaTextBlockParam{{Text: systemPrompt}}
+	if a.home != nil {
+		system = append(system, anthropic.BetaTextBlockParam{Text: homePrompt})
+	}
 	if p := a.profile(); p != "" {
 		system = append(system, anthropic.BetaTextBlockParam{Text: "About the user, in their own words (use it where it helps; " +
 			"their location is the default for weather, times and \"near me\"):\n" + p})
@@ -120,6 +132,10 @@ func (a *asker) ask(ctx context.Context, convID, question, lang string) (answer,
 	if a.cfg.GWURL != "" && a.cfg.ReminderRoom != "" {
 		params.Tools = append(params.Tools, reminderToolParam())
 	}
+	if a.home != nil {
+		params.Tools = append(params.Tools, homeToolParams()...)
+	}
+	var prop *proposal
 
 	var u usage
 	var parts []string
@@ -146,9 +162,21 @@ func (a *asker) ask(ctx context.Context, convID, question, lang string) (answer,
 				parts = append(parts, t.Text)
 			case anthropic.BetaToolUseBlock:
 				out, isErr := "unknown tool", true
-				if t.Name == reminderTool {
+				switch {
+				case t.Name == reminderTool:
 					out, isErr = a.setReminder(ctx, t.Input)
 					u.Reminders++
+				case t.Name == homeStatusTool && a.home != nil:
+					out, isErr = a.home.status(ctx)
+				case t.Name == homeProposeTool && a.home != nil:
+					var p *proposal
+					p, out, isErr = a.home.propose(ctx, t.Input)
+					if p != nil {
+						if prop != nil {
+							a.home.cancel(prop.ID) // only the latest proposal stands
+						}
+						prop = p
+					}
 				}
 				results = append(results, anthropic.NewBetaToolResultBlock(t.ID, out, isErr))
 			}
@@ -188,7 +216,11 @@ func (a *asker) ask(ctx context.Context, convID, question, lang string) (answer,
 			}
 		}
 	}
-	return answer{Conv: c.ID, Question: question, Answer: out, Turns: len(c.Turns), Searched: int(u.Searches)}, u, nil
+	ans := answer{Conv: c.ID, Question: question, Answer: out, Turns: len(c.Turns), Searched: int(u.Searches)}
+	if prop != nil {
+		ans.Confirm = &confirmView{ID: prop.ID, Text: prop.Text, Expires: int(time.Until(prop.Expires).Seconds())}
+	}
+	return ans, u, nil
 }
 
 // clean strips markdown the model may still write, for a plain-text screen.

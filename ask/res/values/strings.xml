@@ -19,4 +19,10 @@
     <string name="deleted">Deleted</string>
     <string name="yesterday">yesterday</string>
     <plurals name="questions"><item quantity="one">%d question</item><item quantity="other">%d questions</item></plurals>
+    <string name="home_confirm">%1$s\n\nCarry this out?</string>
+    <string name="hint_confirm">Dot: yes · Back: no</string>
+    <string name="home_doing">Busy…</string>
+    <string name="home_confirmed">✓ Confirmed</string>
+    <string name="home_declined">✗ Not done</string>
+    <string name="home_expired">Not confirmed in time; nothing happened.</string>
 </resources>

@@ -43,10 +43,13 @@ import org.json.JSONObject;
  * Opened from the app grid it shows the saved conversations (the server keeps them 30 days):
  * Dot opens one, hold 1 starts a new question, # deletes (press twice), Back closes.
  * In a conversation: up/down scroll, hold 1 asks a follow-up, # deletes it, Back returns to the list.
+ * Home control: when an answer carries a proposal (open a door, lights on, …) the phone shows what will
+ * happen; only Dot carries it out, Back (or a minute without a press) drops it. The server never acts
+ * without that press.
  */
 public class MainActivity extends Activity {
     public static final String EXTRA_LISTEN = "listen";
-    static final int LIST = 0, LISTEN = 1, THINK = 2, CONV = 3, MESSAGE = 4;
+    static final int LIST = 0, LISTEN = 1, THINK = 2, CONV = 3, MESSAGE = 4, CONFIRM = 5, DOING = 6;
     static final long MAX_RECORD = 30_000, MIN_RECORD = 700, CONFIRM_MS = 3000;
 
     final ExecutorService bg = Executors.newSingleThreadExecutor();
@@ -67,6 +70,9 @@ public class MainActivity extends Activity {
     File recFile;
     long recAt;
     boolean pendingListen; // asked to listen before we were ready
+
+    String proposal;       // home-control proposal waiting for Dot
+    final Runnable expire = () -> { if (mode == CONFIRM) { dropProposal(); toast(getString(R.string.home_expired)); } };
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -145,6 +151,7 @@ public class MainActivity extends Activity {
         super.onStop();
         stopRecorder(true); // never keep listening behind another app
         if (mode == LISTEN) back();
+        if (mode == CONFIRM) dropProposal(); // a proposal never waits behind another app
     }
 
     // --- screens
@@ -153,9 +160,11 @@ public class MainActivity extends Activity {
         mode = m;
         list.setVisibility(m == LIST ? View.VISIBLE : View.GONE);
         scroll.setVisibility(m == CONV ? View.VISIBLE : View.GONE);
-        status.setVisibility(m == LISTEN || m == THINK || m == MESSAGE ? View.VISIBLE : View.GONE);
-        hint.setVisibility(m == CONV ? View.VISIBLE : View.GONE);
+        status.setVisibility(m == LISTEN || m == THINK || m == MESSAGE || m == CONFIRM || m == DOING ? View.VISIBLE : View.GONE);
+        status.setTextSize(TypedValue.COMPLEX_UNIT_PX, (m == CONFIRM || m == DOING ? 22 : 26) * k);
+        hint.setVisibility(m == CONV || m == CONFIRM ? View.VISIBLE : View.GONE);
         if (m == CONV) hint.setText(getString(R.string.hint_conv));
+        if (m == CONFIRM) hint.setText(getString(R.string.hint_confirm));
     }
 
     void message(String m) {
@@ -390,6 +399,58 @@ public class MainActivity extends Activity {
             t.put("a", r.optString("answer"));
             turns.put(t);
         } catch (Exception ignored) { }
+        JSONObject p = r.optJSONObject("confirm");
+        if (p != null && !p.optString("id").isEmpty()) {
+            proposal = p.optString("id");
+            status.setText(getString(R.string.home_confirm, p.optString("text")));
+            show(CONFIRM);
+            h.removeCallbacks(expire);
+            h.postDelayed(expire, Math.max(5, p.optInt("expires", 60) - 2) * 1000L);
+            return;
+        }
+        showConv(true);
+    }
+
+    // --- home control
+
+    /** Dot on a proposal: the only way it gets carried out. */
+    void confirmProposal() {
+        final String id = proposal;
+        proposal = null;
+        h.removeCallbacks(expire);
+        if (id == null) { showConv(true); return; }
+        status.setText(getString(R.string.home_doing));
+        show(DOING);
+        final Api a = api;
+        bg.execute(() -> {
+            String out;
+            try { out = a.homeConfirm(id).optString("result"); }
+            catch (Exception e) { out = errorText(e); }
+            final String res = out;
+            runOnUiThread(() -> {
+                try {
+                    JSONObject t = new JSONObject();
+                    t.put("q", getString(R.string.home_confirmed));
+                    t.put("a", res);
+                    turns.put(t);
+                } catch (Exception ignored) { }
+                showConv(true);
+            });
+        });
+    }
+
+    /** Back (or time-out) on a proposal: nothing happens. */
+    void dropProposal() {
+        final String id = proposal;
+        proposal = null;
+        h.removeCallbacks(expire);
+        if (id != null) { final Api a = api; bg.execute(() -> a.homeCancel(id)); }
+        try {
+            JSONObject t = new JSONObject();
+            t.put("q", getString(R.string.home_declined));
+            t.put("a", "");
+            turns.put(t);
+        } catch (Exception ignored) { }
         showConv(true);
     }
 
@@ -407,8 +468,13 @@ public class MainActivity extends Activity {
                 if (c == KeyEvent.KEYCODE_DPAD_CENTER || c == KeyEvent.KEYCODE_ENTER) { finishListening(); return true; }
                 if (c == KeyEvent.KEYCODE_BACK) { stopRecorder(true); back(); return true; }
                 return true; // swallow other keys while listening; releasing 1 ends it
-            case THINK:
+            case THINK: case DOING:
                 return c != KeyEvent.KEYCODE_BACK || super.onKeyDown(c, e);
+            case CONFIRM:
+                if (e.getRepeatCount() > 0) return true; // a held key never confirms
+                if (c == KeyEvent.KEYCODE_DPAD_CENTER || c == KeyEvent.KEYCODE_ENTER) { confirmProposal(); return true; }
+                if (c == KeyEvent.KEYCODE_BACK) { dropProposal(); return true; }
+                return true; // every other key: nothing
             case LIST:
                 switch (c) {
                     case KeyEvent.KEYCODE_DPAD_UP: list.move(-1); return true;
@@ -437,7 +503,7 @@ public class MainActivity extends Activity {
     }
 
     @Override public boolean onKeyLongPress(int c, KeyEvent e) {
-        if (c == KeyEvent.KEYCODE_1 && mode != LISTEN && mode != THINK) {
+        if (c == KeyEvent.KEYCODE_1 && mode != LISTEN && mode != THINK && mode != CONFIRM && mode != DOING) {
             if (mode != CONV) newConversation(); // from the list: a new question; in a conversation: a follow-up
             listen();
             return true;

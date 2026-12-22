@@ -22,6 +22,12 @@ MP02 "Ask" ──HTTPS + token──> repunkt-agent ──> speech to text (Open
 - Reminders (optional): with `AGENT_GW_URL`, `AGENT_GW_TOKEN_FILE` and `AGENT_REMINDER_ROOM` set, Claude gets a
   `set_reminder` tool. The server posts `!remind YYYY-MM-DD HH:MM text` through the repunkt gateway into that one
   Matrix room, where the maubot reminder bot reminds you at that time.
+- Home control (optional): with `AGENT_HOMEY_URL` (Homey's local address) and `AGENT_HOMEY_KEY_FILE`, Claude
+  gets `home_status` (lights, sockets, locks, alarms and flows, with their state) and `home_propose`. A proposal
+  never runs by itself: the server keeps it for a minute under a random id and writes the text to confirm from
+  the device names; the Ask app shows it and only Dot (`POST /v1/home/confirm`) carries it out, once. Back,
+  leaving the app or a minute without a press drops it. Only on/off/dim (lights, sockets), lock/unlock (locks),
+  arm/disarm/night mode (alarms) and starting flows are possible, whatever the Homey key allows (`homey.go`).
 - Conversations are kept in `data/convs/` for 30 days after the last question, so a follow-up can come later.
 - Claude's server-side fallback (`fallbacks: "default"`) re-serves a request that a safety classifier
   declines.

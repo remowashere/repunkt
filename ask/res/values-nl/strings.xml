@@ -19,4 +19,10 @@
     <string name="deleted">Gewist</string>
     <string name="yesterday">gisteren</string>
     <plurals name="questions"><item quantity="one">%d vraag</item><item quantity="other">%d vragen</item></plurals>
+    <string name="home_confirm">%1$s\n\nUitvoeren?</string>
+    <string name="hint_confirm">Punt: ja · Terug: nee</string>
+    <string name="home_doing">Bezig…</string>
+    <string name="home_confirmed">✓ Bevestigd</string>
+    <string name="home_declined">✗ Niet uitgevoerd</string>
+    <string name="home_expired">Niet op tijd bevestigd; er is niets gebeurd.</string>
 </resources>

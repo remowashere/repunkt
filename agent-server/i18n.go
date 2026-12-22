@@ -31,6 +31,8 @@ var translations = map[string]map[string]string{
 		"I knew that already: %s": "Wist ik al: %s",
 		"The note about you is full. Say \"forget the last one\" or have it cleaned up.": "Het briefje over jou is vol. Zeg \"vergeet het laatste\" of laat het opschonen.",
 		"Remembered: %s": "Onthouden: %s",
+		"Home control is not set up on this server.": "Huisbediening is op deze server niet ingesteld.",
+		"This proposal has expired. Ask again.":      "Dit voorstel is verlopen. Vraag het opnieuw.",
 	},
 }
 

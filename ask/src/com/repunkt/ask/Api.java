@@ -61,6 +61,17 @@ final class Api {
     /** One conversation: its questions and answers. */
     JSONObject conv(String id) throws Exception { return get("/v1/convs/" + id); }
 
+    /** Carry out a home-control proposal the user confirmed; {result} back. */
+    JSONObject homeConfirm(String id) throws Exception {
+        return send("/v1/home/confirm", "application/json", new JSONObject().put("id", id).toString().getBytes("UTF-8"), 40000);
+    }
+
+    /** Drop a proposal the user declined (best effort). */
+    void homeCancel(String id) {
+        try { send("/v1/home/cancel", "application/json", new JSONObject().put("id", id).toString().getBytes("UTF-8"), 10000); }
+        catch (Exception ignored) { }
+    }
+
     /** Deletes a conversation on the server. */
     void delete(String id) throws Exception {
         HttpURLConnection h = (HttpURLConnection) new URL(url + "/v1/convs/" + id).openConnection();
