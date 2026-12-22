@@ -121,11 +121,23 @@ public class MainActivity extends Activity {
                 if (Dock.running) stopServer(); else if (!screen.starting) startServer();
                 return true;
             case KeyEvent.KEYCODE_BACK:
-                if (Dock.running) stopServer();
-                finish();
+                e.startTracking();   // close on release (onKeyUp), as Android does
                 return true;
         }
         return super.onKeyDown(code, e);
+    }
+
+    @Override public boolean onKeyUp(int code, KeyEvent e) {
+        if (code == KeyEvent.KEYCODE_BACK) { close(); return true; }
+        return super.onKeyUp(code, e);
+    }
+
+    @Override public void onBackPressed() { close(); }
+
+    /** Back: stop the server and leave. */
+    void close() {
+        if (Dock.running || screen.starting) stopServer();
+        finish();
     }
 
     /** The whole screen, drawn by hand (320×240). */

@@ -242,6 +242,7 @@ final class Server {
         switch (r.path) {
             case "/": case "/index.html": name = "index.html"; type = "text/html; charset=utf-8"; break;
             case "/app.js": name = "app.js"; type = "text/javascript; charset=utf-8"; break;
+            case "/icons.js": name = "icons.js"; type = "text/javascript; charset=utf-8"; break;
             case "/app.css": name = "app.css"; type = "text/css; charset=utf-8"; break;
             case "/favicon.ico": return new Http.Resp(204, "text/plain", new byte[0]);
             default: return new Http.Resp(404, "text/plain; charset=utf-8", "Not found".getBytes(StandardCharsets.UTF_8));

@@ -105,15 +105,13 @@
       <div id="views" class="row"></div>
       <h3>Favourites (1–3)</h3>
       <div id="favs" class="row"></div>
-      <h3>Menu order</h3>
-      <p class="small">Drag to reorder, or use ▲▼. “Hide” moves an app to “More apps”.</p>
-      <ul id="order" class="apps"></ul>
-      <h3>Hidden / More apps</h3>
-      <ul id="hidden" class="apps"></ul>
-      <h3>Grid</h3>
-      <p class="small">3 × 2 tiles per page. Drag tiles between slots, or pick an app per slot.</p>
-      <div id="grid"></div>
-      <p><button type="button" id="addPage">Add page</button> <button type="button" id="dropPage">Remove last page</button></p>
+      <h3>Home screen</h3>
+      <p class="small">This is what Bold shows, page by page. Drag an app to another slot (also onto another page), or tap an app and then tap where it should go. Drag an app onto “Hidden” to take it off the home screen.</p>
+      <div id="grid" class="pages"></div>
+      <p id="gridSel" class="selbar"></p>
+      <p><button type="button" id="addPage">Add page</button></p>
+      <h3>Hidden</h3>
+      <div id="tray" class="tray"></div>
       <p class="sticky"><button type="button" id="saveLauncher" class="primary">Save</button> <span id="launcherSaved" class="msg"></span></p>
     </div>
   </div>
@@ -126,6 +124,7 @@
   </div>
 </section>
 </main>
+<script src="icons.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
