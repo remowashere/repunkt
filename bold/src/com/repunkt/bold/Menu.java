@@ -30,7 +30,8 @@ import java.util.Set;
  */
 final class Menu {
     static final int FAVOURITES = 0, NUMBERS = 1, USAGE = 2, GRID = 3, VIEWS = 4;
-    static final String OWN = "de.schlenstedt.mp02.";
+    /** Package prefixes of our own apps: always offered in the menu, even when not in Launcher.APPS. */
+    static final String[] OWN = {"com.repunkt."};
     /** Half-life of the frequency: 14 days. */
     static final double HALF_MS = 14 * 24 * 3600 * 1000.0;
 
@@ -87,6 +88,8 @@ final class Menu {
     // ---------- build ----------
 
     /** All launchable apps (package -> name), without Launcher itself and without Punkt's old launcher. */
+    static boolean own(String p) { for (String o : OWN) if (p.startsWith(o)) return true; return false; }
+
     Map<String, String> launchable() {
         PackageManager pm = c.getPackageManager();
         Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
@@ -112,7 +115,7 @@ final class Menu {
         LinkedHashMap<String, Entry> m = new LinkedHashMap<>();
         for (Entry e : base) m.put(e.pkg, e);
         List<String> extra = new ArrayList<>();
-        for (String p : all.keySet()) if (!known.contains(p) && p.startsWith(OWN)) extra.add(p);
+        for (String p : all.keySet()) if (!known.contains(p) && own(p)) extra.add(p);
         extra.addAll(list("hinzu"));
         final Collator col = Collator.getInstance();
         Collections.sort(extra, (a, b) -> col.compare(String.valueOf(all.get(a)), String.valueOf(all.get(b))));

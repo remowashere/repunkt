@@ -19,13 +19,9 @@
         <item>Maps</item>
         <item>Weather</item>
         <item>Music</item>
-        <item>Lists</item>
-        <item>Dictation</item>
-        <item>Focus</item>
-        <item>Anki</item>
-        <item>Tickets</item>
+        <item>Chat</item>
+        <item>Ask</item>
         <item>Codes</item>
-        <item>Claude</item>
         <item>Settings</item>
     </string-array>
     <string name="turn_on">Turn on</string>

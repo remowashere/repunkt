@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.repunkt.codes" android:versionCode="1" android:versionName="1.0">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="27" />
+    <!-- Download/codes.txt: read it, then overwrite and delete it -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <!-- Only apps signed with the same key (repunkt's own, e.g. Dock) may hand Codes new accounts -->
+    <permission android:name="com.repunkt.codes.permission.ADD" android:protectionLevel="signature" />
+    <application android:label="@string/app_name" android:allowBackup="false" android:fullBackupContent="false" android:theme="@style/Black">
+        <activity android:name=".MainActivity" android:launchMode="singleTask" android:screenOrientation="nosensor"
+            android:excludeFromRecents="true"
+            android:configChanges="keyboard|keyboardHidden|navigation|locale|fontScale|orientation|screenSize">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity>
+        <activity android:name=".AddActivity" android:exported="true" android:permission="com.repunkt.codes.permission.ADD"
+            android:screenOrientation="nosensor" android:excludeFromRecents="true"
+            android:configChanges="keyboard|keyboardHidden|navigation|locale|fontScale|orientation|screenSize">
+            <intent-filter>
+                <action android:name="com.repunkt.codes.ADD" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

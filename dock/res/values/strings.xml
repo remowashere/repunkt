@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Dock</string>
+    <string name="channel">Dock server</string>
+    <string name="on">Dock is on</string>
+    <string name="off">Dock is off</string>
+    <string name="starting">Starting …</string>
+    <string name="stop">Stop</string>
+    <string name="open_browser">Open in a browser</string>
+    <string name="code">Code</string>
+    <string name="connected">Connected: %1$s</string>
+    <string name="waiting">Waiting for a browser</string>
+    <string name="hint_on">Punkt or Back: stop</string>
+    <string name="hint_off">Punkt: start · Back: close</string>
+    <string name="no_wifi">Connect to Wi-Fi first</string>
+</resources>

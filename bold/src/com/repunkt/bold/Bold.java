@@ -29,7 +29,7 @@ import java.util.List;
  * only app view and selectable idle screens (phonefaces).
  * Everything telephony stays as in Launcher (dial digits, speed dial, Accept = call log, ▲ status, ▼ notifications).
  * Data only from what is already there: battery/network/calls/SMS from Launcher, chat counter (badge), next event
- * from the Android calendar, weather from /sdcard/MP02/wetter.txt (written by the Weather app).
+ * from the Android calendar, weather from /sdcard/MP02/weather.txt (written by repunkt's Weather app).
  * No network, no persistent service: read in scan() (return, screen on, changes) and at most
  * every 10 minutes on the minute; drawn only on the minute and on changes.
  * Demo data (only for screenshots, shown as DEMO): adb shell am start -n com.repunkt.bold/.Bold --ez demo true [--ei face 0-5]
@@ -150,17 +150,20 @@ public class Bold extends Launcher {
         } catch (Exception ignored) { }
     }
 
-    /** Weather from /sdcard/MP02/wetter.txt: "jetzt=3°, bedeckt", "jetzt.code=3", "zeit=ms". Older than 3 hours: none. */
+    /**
+     * Weather from /sdcard/MP02/weather.txt, written by repunkt's Weather app:
+     * "time=<ms>", "now=3°, overcast", "now.code=<WMO code>". Older than 3 hours: none.
+     */
     void weather() {
         status.degrees = null;
-        File f = new File(new File(Environment.getExternalStorageDirectory(), "MP02"), "wetter.txt");
+        File f = new File(new File(Environment.getExternalStorageDirectory(), "MP02"), "weather.txt");
         if (!f.canRead()) return;
         long time = 0; String now = null; int code = -1;
         try (BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"))) {
             for (String z; (z = r.readLine()) != null; ) {
-                if (z.startsWith("zeit=")) time = Long.parseLong(z.substring(5).trim());
-                else if (z.startsWith("jetzt=")) now = z.substring(6);
-                else if (z.startsWith("jetzt.code=")) code = Integer.parseInt(z.substring(11).trim());
+                if (z.startsWith("time=")) time = Long.parseLong(z.substring(5).trim());
+                else if (z.startsWith("now=")) now = z.substring(4);
+                else if (z.startsWith("now.code=")) code = Integer.parseInt(z.substring(9).trim());
             }
         } catch (Exception e) { return; }
         if (now == null || System.currentTimeMillis() - time > 3 * 3600000L) return;

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.repunkt.alarms" android:versionCode="1" android:versionName="1.0">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="27" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- needed from Android 9 on; harmless on the MP02's 8.1 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <application android:label="@string/app_name" android:allowBackup="false" android:theme="@style/Black">
+
+        <activity android:name=".MainActivity" android:launchMode="singleTask" android:screenOrientation="nosensor"
+            android:configChanges="keyboard|keyboardHidden|navigation|locale|fontScale|orientation|screenSize">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity>
+
+        <!-- The ringing screen: over the lock screen, in its own task so it does not drag the list along. -->
+        <activity android:name=".RingActivity" android:launchMode="singleTask" android:taskAffinity="com.repunkt.alarms.ring"
+            android:excludeFromRecents="true" android:showWhenLocked="true" android:turnScreenOn="true"
+            android:directBootAware="true" android:screenOrientation="nosensor" android:exported="false"
+            android:configChanges="keyboard|keyboardHidden|navigation|locale|fontScale|orientation|screenSize" />
+
+        <!-- Standard alarm-clock intents for other apps and voice; no window of its own. -->
+        <activity android:name=".ApiActivity" android:theme="@android:style/Theme.NoDisplay" android:excludeFromRecents="true"
+            android:taskAffinity="" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.SET_ALARM" />
+                <action android:name="android.intent.action.SHOW_ALARMS" />
+                <action android:name="android.intent.action.DISMISS_ALARM" />
+                <action android:name="android.intent.action.SNOOZE_ALARM" />
+                <action android:name="android.intent.action.SET_TIMER" />
+                <action android:name="android.intent.action.SHOW_TIMERS" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <service android:name=".RingService" android:exported="false" android:directBootAware="true" />
+
+        <receiver android:name=".FireReceiver" android:exported="false" android:directBootAware="true" />
+
+        <receiver android:name=".SystemReceiver" android:exported="true" android:directBootAware="true">
+            <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

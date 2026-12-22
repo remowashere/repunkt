@@ -78,14 +78,26 @@ public class Launcher extends Activity {
     // Screen identifiers for the single `screen` field.
     static final int IDLE = 0, MENU = 1, STATUS = 2, NOTIFICATIONS = 3, EDIT = 4, MORE = 5, GRID = 6;
 
-    // Packages referenced by name in several places.
-    static final String PHONE = "de.schlenstedt.mp02.telefon",
-        MESSAGES = "de.schlenstedt.mp02.nachrichten",
-        CONTACTS = "de.schlenstedt.mp02.kontakte",
-        ALARM = "de.schlenstedt.mp02.wecker",
-        NOTES = "de.schlenstedt.mp02.notizen",
-        HELPER = "de.schlenstedt.mp02.helfer",
+    // Packages referenced by name in several places: our own app first, then the stock one. Resolved to the first installed one (see resolve()).
+    static final String[] PHONES = {"com.repunkt.phone", "com.android.dialer"},
+        MESSAGING = {"com.repunkt.messages", "com.android.mms"},
+        CONTACT_APPS = {"com.repunkt.contacts", "com.android.contacts"},
+        ALARM_APPS = {"com.repunkt.alarms", "com.android.deskclock"};
+    static final String NOTES = "com.android.simnote",
         SETTINGS = "com.android.settings";
+    String PHONE = PHONES[0], MESSAGES = MESSAGING[0], CONTACTS = CONTACT_APPS[0], ALARM = ALARM_APPS[0];
+
+    /** Pick, per role, the first of our candidate packages that is installed and enabled. */
+    void resolve() {
+        PHONE = first(PHONES); MESSAGES = first(MESSAGING); CONTACTS = first(CONTACT_APPS); ALARM = first(ALARM_APPS);
+    }
+
+    String first(String[] candidates) {
+        for (String p : candidates) {
+            try { if (getPackageManager().getApplicationInfo(p, 0).enabled) return p; } catch (Exception ignored) { }
+        }
+        return candidates[0];
+    }
 
     /**
      * The catalogue of apps the launcher knows about, in display order. Each row is
@@ -95,23 +107,19 @@ public class Launcher extends Activity {
      * this table is only a fallback. {@link Menu} reads this table too.
      */
     static final String[][] APPS = {
-        {"Phone", PHONE, "com.android.dialer"},
-        {"Messages", MESSAGES, "com.android.mms"},
-        {"Contacts", CONTACTS, "com.android.contacts"},
-        {"Alarms", ALARM, "com.android.deskclock"},
-        {"Notes", NOTES, "com.android.simnote"},
-        {"Calendar", "de.schlenstedt.mp02.kalender", "ch.punkt.mp02.calendar"},
-        {"Maps", "de.schlenstedt.mp02.karte"},
-        {"Weather", "de.schlenstedt.mp02.wetter"},
-        {"Music", "com.repunkt.music", "de.schlenstedt.mp02.hoeren"},
-        {"Lists", "de.schlenstedt.mp02.listen"},
-        {"Dictation", "de.schlenstedt.mp02.diktat"},
-        {"Focus", "de.schlenstedt.mp02.fokus"},
-        {"Anki", "de.schlenstedt.mp02.karten"},
-        {"Tickets", "de.schlenstedt.mp02.tickets"},
-        {"Codes", "de.schlenstedt.mp02.codes"},
-        {"Claude", "de.schlenstedt.mp02.frage"},
-        {"Settings", HELPER, SETTINGS}
+        {"Phone", "com.repunkt.phone", "com.android.dialer"},
+        {"Messages", "com.repunkt.messages", "com.android.mms"},
+        {"Contacts", "com.repunkt.contacts", "com.android.contacts"},
+        {"Alarms", "com.repunkt.alarms", "com.android.deskclock"},
+        {"Notes", NOTES},
+        {"Calendar", "com.repunkt.calendar", "ch.punkt.mp02.calendar"},
+        {"Maps", "com.repunkt.maps"},
+        {"Weather", "com.repunkt.weather"},
+        {"Music", "com.repunkt.music"},
+        {"Chat", "com.repunkt.chat"},
+        {"Ask", "com.repunkt.ask"},
+        {"Codes", "com.repunkt.codes"},
+        {"Settings", SETTINGS}
     };
 
     // --- views and services ---
@@ -151,6 +159,7 @@ public class Launcher extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        resolve();
         menu = new Menu(this);
         registerReceiver(counterReceiver, new IntentFilter(Counter.ACTION));
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
@@ -185,34 +194,15 @@ public class Launcher extends Activity {
                 try { requestPermissions(want.toArray(new String[0]), 1); permissionPrompt = true; }
                 catch (Exception ignored) { }
         }
-        if (!permissionPrompt) firstRun(); // otherwise after the dialog, never two dialogs at once
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
         scan();
-        firstRun();
-    }
-
-    /**
-     * Launch the Helper app's first-run setup, exactly once, as long as the marker file is absent.
-     * Setup writes the marker when it finishes; after that it stays reachable from its menu entry.
-     */
-    void firstRun() {
-        if (prefs.getBoolean("einrichtungGezeigt", false)) return;
-        prefs.edit().putBoolean("einrichtungGezeigt", true).apply();
-        try {
-            File mp02 = new File(android.os.Environment.getExternalStorageDirectory(), "MP02");
-            if (new File(mp02, "eingerichtet.txt").exists()) return;
-        } catch (Exception ignored) { }
-        try {
-            startActivity(new Intent()
-                .setClassName(HELPER, "de.schlenstedt.mp02.helfer.Ersteinrichtung")
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        } catch (Exception ignored) { } // no Helper installed: carry on as the home screen
     }
 
     @Override protected void onResume() {
         super.onResume();
+        resolve(); // an app may have been installed or removed meanwhile
         Ui.window(this);
 
         IntentFilter f = new IntentFilter(Intent.ACTION_TIME_TICK);
@@ -769,7 +759,6 @@ public class Launcher extends Activity {
             rows.add(new Ui.Item(getString(wm.isWifiEnabled() ? R.string.wifi_on : R.string.wifi_off), wm.isWifiEnabled() ? OFF : ON, "wifi"));
 
         statusExtra(rows);
-        if (start(HELPER) != null) rows.add(new Ui.Item(getString(R.string.helper), null, "helper"));
 
         // Keep the selection where it was; on first open rest it on the battery row.
         Ui.Item cur = list.current();
@@ -840,7 +829,6 @@ public class Launcher extends Activity {
                 new Intent(Settings.ACTION_WIRELESS_SETTINGS));
             case "usb": return open(comp(SETTINGS, "com.android.settings.OptionUsbDiffActivity")
                 .putExtra("other", usbSync() ? "Sync mode" : "Charging"));
-            case "helper": return open(start(HELPER));
         }
         return false;
     }

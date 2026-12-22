@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Maps</string>
+    <string name="attribution">© OpenStreetMap contributors</string>
+    <string name="search">Search place</string>
+    <string name="search_sub">Type with the keypad, Punkt to search</string>
+    <string name="my_location">My location</string>
+    <string name="saved">Saved places</string>
+    <string name="save_here">Save this place</string>
+    <string name="share">Share coordinates</string>
+    <string name="clear_target">Clear target</string>
+    <string name="go_target">Go to target</string>
+    <string name="name_place">Name this place</string>
+    <string name="hint_search">Place or address</string>
+    <string name="hint_name">Name</string>
+    <string name="searching">Searching …</string>
+    <string name="no_results">No results</string>
+    <string name="no_connection">No connection</string>
+    <string name="none_saved">No saved places</string>
+    <string name="none_saved_sub">Menu → Save this place</string>
+    <string name="saved_ok">Saved</string>
+    <string name="deleted">Deleted</string>
+    <string name="delete_again">Press # again to delete</string>
+    <string name="hint_map">Punkt menu · 2468 move · 1/3 zoom · 5 me</string>
+    <string name="hint_results">Punkt go · Back edit</string>
+    <string name="hint_saved">Punkt go · # delete</string>
+    <string name="hint_input">Punkt OK · Back with empty field to cancel</string>
+    <string name="no_permission">No location permission</string>
+    <string name="location_off">Location is off</string>
+    <string name="waiting_fix">Finding position …</string>
+    <string name="accuracy">±%1$s</string>
+    <string name="ago">%1$d min ago</string>
+    <string name="no_fix">No position yet</string>
+    <string name="no_target">No target</string>
+    <string name="target_cleared">Target cleared</string>
+    <string name="share_with">Share with</string>
+    <string name="copied">Coordinates copied</string>
+    <string name="unnamed">Unnamed place</string>
+</resources>

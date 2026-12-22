@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Weather</string>
+    <string name="now">Now %1$s</string>
+    <string name="today">Today</string>
+    <string name="tomorrow">Tomorrow</string>
+    <string name="rain">%1$d%% rain</string>
+    <string name="no_data">No weather yet</string>
+    <string name="no_data_sub">Press * to load</string>
+    <string name="updating">Updating …</string>
+    <string name="updated">Updated %1$s · * refresh · # place</string>
+    <string name="no_connection">No connection</string>
+    <string name="failed">Update failed</string>
+    <string name="no_storage">Can\'t write MP02/weather.txt (storage access)</string>
+    <string name="my_location">My location</string>
+    <string name="my_location_sub">Uses the phone\'s location</string>
+    <string name="search_place">Search place</string>
+    <string name="in_use">In use: %1$s</string>
+    <string name="no_location_access">No location access</string>
+    <string name="search_title">Place name, then Punkt</string>
+    <string name="searching">Searching …</string>
+    <string name="no_results">Nothing found</string>
+    <string name="no_results_sub">Back to try another name</string>
+    <string name="hint_place">Punkt choose · Back return</string>
+</resources>

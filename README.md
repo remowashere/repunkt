@@ -66,6 +66,15 @@ documented.
 | **[agent-server](agent-server/)** | Speech to text + Claude (web search, "about me", reminders via maubot) for Ask (Go) | ✅ in `agent-server/` |
 | **[Teslakey](teslakey/)** | BLE phone key for a Tesla: pair, drive, unlock/lock (Tesla's vehicle-command protocol) | ✅ in `teslakey/` |
 | **[Music](music/)** | Albums (album → CD → tracks), audiobooks, radio and live Dutch pirate stations (Piraten.FM) | ✅ in `music/` |
+| **[Phone](phone/)** | Default dialer: call list, T9 dialer, in-call screen (DTMF, speaker, mute, hold, call waiting) | ✅ in `phone/` |
+| **[Messages](messages/)** | Default SMS app: conversations, T9 compose, delivery status (no MMS) | ✅ in `messages/` |
+| **[Contacts](contacts/)** | T9 search, details, create/edit/delete into the synced (DAVx5) address book | ✅ in `contacts/` |
+| **[Calendar](calendar/)** | Agenda and month grid on the Android calendar store (DAVx5), create/edit events | ✅ in `calendar/` |
+| **[Alarms](alarms/)** | Alarm clock and timer: rings over the lock screen, volume ramp, snooze | ✅ in `alarms/` |
+| **[Weather](weather/)** | Open-Meteo forecast for your location; feeds the weather on Bold's faces | ✅ in `weather/` |
+| **[Maps](maps/)** | OpenStreetMap tiles, own position, place search (Nominatim), saved places | ✅ in `maps/` |
+| **[Codes](codes/)** | 2FA (TOTP/HOTP), Keystore-encrypted, import from otpauth links or Google Authenticator export | ✅ in `codes/` |
+| **[Dock](dock/)** | On-demand web server on the phone: upload music, edit radio stations, add 2FA codes, arrange the launcher | ✅ in `dock/` |
 
 Each app is our own work. They share a small UI layer, [`ui/`](ui/)
 (`com.repunkt.ui.Ui`), that draws the MP02's keypad-menu style.

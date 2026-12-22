@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.repunkt.phone" android:versionCode="1" android:versionName="1.0">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="27" />
+    <uses-permission android:name="android.permission.CALL_PHONE" />
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <uses-permission android:name="android.permission.WRITE_CALL_LOG" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <application android:label="@string/app_name" android:allowBackup="false" android:theme="@style/Black">
+
+        <!-- Recents + dialer. Handles DIAL with and without tel: data (both are required to be offered as default
+             dialer), VIEW of the call log, VIEW tel: and CALL_BUTTON (return to an ongoing call). -->
+        <activity android:name=".MainActivity" android:launchMode="singleTask" android:screenOrientation="nosensor"
+            android:configChanges="keyboard|keyboardHidden|navigation|locale|fontScale|orientation|screenSize">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.DIAL" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.DIAL" />
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="tel" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="vnd.android.cursor.dir/calls" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.CALL_BUTTON" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- ACTION_CALL from other apps (e.g. the Bold launcher). Only apps that themselves hold CALL_PHONE may use it.
+             Emergency numbers are never dialled from here: they open the dialer pre-filled instead. -->
+        <activity android:name=".CallActivity" android:theme="@android:style/Theme.NoDisplay"
+            android:permission="android.permission.CALL_PHONE" android:excludeFromRecents="true" android:noHistory="true">
+            <intent-filter>
+                <action android:name="android.intent.action.CALL" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="tel" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.CALL" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="voicemail" />
+            </intent-filter>
+        </activity>
+
+        <!-- In-call screen: own task, shown over the lock screen and turns the screen on for an incoming call. -->
+        <activity android:name=".InCallActivity" android:launchMode="singleInstance" android:taskAffinity="com.repunkt.phone.incall"
+            android:excludeFromRecents="true" android:screenOrientation="nosensor"
+            android:showWhenLocked="true" android:turnScreenOn="true"
+            android:configChanges="keyboard|keyboardHidden|navigation|locale|fontScale|orientation|screenSize" />
+
+        <!-- Telecom binds this while there are calls; it is what makes us the in-call UI as default dialer.
+             No IN_CALL_SERVICE_RINGING meta-data: Telecom keeps playing the ringtone and vibration itself. -->
+        <service android:name=".CallService" android:permission="android.permission.BIND_INCALL_SERVICE">
+            <meta-data android:name="android.telecom.IN_CALL_SERVICE_UI" android:value="true" />
+            <intent-filter><action android:name="android.telecom.InCallService" /></intent-filter>
+        </service>
+
+        <!-- Telecom hands the missed-call notification to the default dialer when it has this receiver.
+             The sender must hold MODIFY_PHONE_STATE (Telecom runs as system), so other apps cannot fake one. -->
+        <receiver android:name=".MissedCalls" android:permission="android.permission.MODIFY_PHONE_STATE">
+            <intent-filter><action android:name="android.telecom.action.SHOW_MISSED_CALLS_NOTIFICATION" /></intent-filter>
+        </receiver>
+    </application>
+</manifest>

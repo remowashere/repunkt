@@ -174,24 +174,17 @@ final class Grid extends View {
     /** Line icon for known apps; 0 = none (then the initial letter in a circle). */
     static int icon(String pkg) {
         switch (pkg) {
-            case "de.schlenstedt.mp02.telefon": case "com.android.dialer": return R.drawable.ic_phone;
+            case "com.repunkt.phone": case "com.android.dialer": return R.drawable.ic_phone;
             case "com.repunkt.chat": return R.drawable.ic_chat;
-            case "de.schlenstedt.mp02.nachrichten": case "com.android.mms": return R.drawable.ic_sms;
-            case "de.schlenstedt.mp02.kontakte": case "com.android.contacts": return R.drawable.ic_contacts;
-            case "de.schlenstedt.mp02.kalender": case "ch.punkt.mp02.calendar": return R.drawable.ic_calendar;
-            case "de.schlenstedt.mp02.wetter": return R.drawable.ic_weather;
-            case "de.schlenstedt.mp02.karte": return R.drawable.ic_maps;
-            case "de.schlenstedt.mp02.wecker": case "com.android.deskclock": return R.drawable.ic_alarm;
-            case "de.schlenstedt.mp02.notizen": return R.drawable.ic_notes;
+            case "com.repunkt.messages": case "com.android.mms": return R.drawable.ic_sms;
+            case "com.repunkt.contacts": case "com.android.contacts": return R.drawable.ic_contacts;
+            case "com.repunkt.calendar": case "ch.punkt.mp02.calendar": return R.drawable.ic_calendar;
+            case "com.repunkt.weather": return R.drawable.ic_weather;
+            case "com.repunkt.maps": return R.drawable.ic_maps;
+            case "com.repunkt.alarms": case "com.android.deskclock": return R.drawable.ic_alarm;
             case "com.android.simnote": return R.drawable.ic_simnote;
-            case "de.schlenstedt.mp02.diktat": return R.drawable.ic_dictation;
-            case "de.schlenstedt.mp02.fokus": return R.drawable.ic_focus;
-            case "de.schlenstedt.mp02.hoeren": case "de.schlenstedt.mp02.listen": return R.drawable.ic_listen;
-            case "de.schlenstedt.mp02.codes": return R.drawable.ic_codes;
-            case "de.schlenstedt.mp02.tickets": return R.drawable.ic_tickets;
-            case "de.schlenstedt.mp02.karten": return R.drawable.ic_cards;
-            case "de.schlenstedt.mp02.frage": return R.drawable.ic_ask;
-            case "de.schlenstedt.mp02.helfer": return R.drawable.ic_settings;
+            case "com.repunkt.codes": return R.drawable.ic_codes;
+            case "com.repunkt.ask": return R.drawable.ic_ask;
             case "com.android.settings": return R.drawable.ic_system;
             case "com.android.calculator2": return R.drawable.ic_calculator;
             case "com.android.gallery3d": return R.drawable.ic_gallery;

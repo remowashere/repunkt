@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Codes</string>
+    <string name="hint_list"># options · * menu</string>
+    <string name="hint_hotp">Punkt next code · # options · * menu</string>
+    <string name="hint_add">Punkt add · Back cancel</string>
+    <string name="selftest_failed">SELF-TEST FAILED · codes may be wrong</string>
+    <string name="empty">No accounts</string>
+    <string name="empty_sub">* to import or add one</string>
+    <string name="counter">counter %1$d</string>
+    <string name="import_">Import from Download</string>
+    <string name="import_sub">Download/%1$s, deleted afterwards</string>
+    <string name="add">Add manually</string>
+    <string name="add_sub">Name and Base32 secret</string>
+    <string name="rename">Rename</string>
+    <string name="delete">Delete</string>
+    <string name="confirm_delete">Press # again to delete</string>
+    <string name="deleted">Deleted %1$s</string>
+    <string name="added">Added %1$s</string>
+    <string name="imported">Imported %1$d</string>
+    <string name="already">%1$d already there</string>
+    <string name="unreadable">%1$d unreadable</string>
+    <string name="not_deleted">%1$s NOT deleted</string>
+    <string name="no_file">No Download/%1$s</string>
+    <string name="read_failed">Cannot read %1$s</string>
+    <string name="need_storage">Storage access needed to import</string>
+    <string name="locked">Cannot open the stored accounts</string>
+    <string name="save_failed">Could not save</string>
+    <string name="name">Name</string>
+    <string name="name_hint">e.g. GitHub</string>
+    <string name="name_needed">Enter a name</string>
+    <string name="secret_for">Secret for %1$s</string>
+    <string name="secret_hint">Base32: A–Z, 2–7</string>
+    <string name="bad_secret">Not a Base32 secret (A–Z, 2–7)</string>
+    <string name="short_secret">Secret too short</string>
+    <string name="nothing_new">Nothing new to add</string>
+    <plurals name="add_n">
+        <item quantity="one">Add %1$d account?</item>
+        <item quantity="other">Add %1$d accounts?</item>
+    </plurals>
+</resources>
