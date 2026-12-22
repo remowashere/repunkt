@@ -56,25 +56,27 @@ documented.
 
 | App | What it is | Status |
 |-----|------------|--------|
-| **[Bold](bold/)** | Keypad launcher: app grid, phonefaces, T9 search | ✅ in `bold/` |
-| **[Chat](chat/)** | Matrix client (via a self-hosted gateway + bridges) | ✅ in `chat/` |
-| **[helper](helper/)** | Accessibility service: hardware message button → Chat | ✅ in `helper/` |
-| **[gateway](gateway/)** | Server-side Matrix session the Chat app talks to (Go) | ✅ in `gateway/` |
-| **[Bunq](bunq/)** | bunq balances, transactions and transfers (typed or dictated) | ✅ in `bunq/` |
-| **[Bunq Server](bunq-server/)** | Holds the bunq API key; PIN, limits and drafts for the Bunq app (Go, bunq only) | ✅ in `bunq-server/` |
+| **[Alarms](alarms/)** | Alarm clock and timer: rings over the lock screen, volume ramp, snooze | ✅ in `alarms/` |
 | **[Ask](ask/)** | Hold 1 on the home screen, ask Claude a question by voice; saved conversations | ✅ in `ask/` |
-| **[agent-server](agent-server/)** | Speech to text + Claude (web search, "about me", reminders via maubot) for Ask (Go) | ✅ in `agent-server/` |
-| **[Teslakey](teslakey/)** | BLE phone key for a Tesla: pair, drive, unlock/lock (Tesla's vehicle-command protocol) | ✅ in `teslakey/` |
+| ↳ **[agent-server](agent-server/)** | Speech to text + Claude (web search, "about me", reminders via maubot) for Ask (Go) | ✅ in `agent-server/` |
+| **[Bold](bold/)** | Keypad launcher: app grid, phonefaces, T9 search | ✅ in `bold/` |
+| **[Bunq](bunq/)** | bunq balances, transactions and transfers (typed or dictated) | ✅ in `bunq/` |
+| ↳ **[Bunq Server](bunq-server/)** | Holds the bunq API key; PIN, limits and drafts for the Bunq app (Go, bunq only) | ✅ in `bunq-server/` |
+| **[Calendar](calendar/)** | Agenda and month grid on the Android calendar store (DAVx5), create/edit events | ✅ in `calendar/` |
+| **[Chat](chat/)** | Matrix client (via a self-hosted gateway + bridges) | ✅ in `chat/` |
+| ↳ **[gateway](gateway/)** | Server-side Matrix session the Chat app talks to (Go) | ✅ in `gateway/` |
+| ↳ **[helper](helper/)** | Accessibility service: hardware message button → Chat | ✅ in `helper/` |
+| **[Codes](codes/)** | 2FA (TOTP/HOTP), Keystore-encrypted, import from otpauth links or Google Authenticator export | ✅ in `codes/` |
+| **[Contacts](contacts/)** | T9 search, details, create/edit/delete into the synced (DAVx5) address book | ✅ in `contacts/` |
+| **[Dock](dock/)** | On-demand web server on the phone: upload music, edit radio stations, add 2FA codes, arrange the launcher | ✅ in `dock/` |
+| **[Maps](maps/)** | OpenStreetMap tiles, own position, place search (Nominatim), saved places | ✅ in `maps/` |
+| **[Messages](messages/)** | Default SMS app: conversations, T9 compose, delivery status (no MMS) | ✅ in `messages/` |
 | **[Music](music/)** | Albums (album → CD → tracks), audiobooks, radio and live Dutch pirate stations (Piraten.FM) | ✅ in `music/` |
 | **[Phone](phone/)** | Default dialer: call list, T9 dialer, in-call screen (DTMF, speaker, mute, hold, call waiting) | ✅ in `phone/` |
-| **[Messages](messages/)** | Default SMS app: conversations, T9 compose, delivery status (no MMS) | ✅ in `messages/` |
-| **[Contacts](contacts/)** | T9 search, details, create/edit/delete into the synced (DAVx5) address book | ✅ in `contacts/` |
-| **[Calendar](calendar/)** | Agenda and month grid on the Android calendar store (DAVx5), create/edit events | ✅ in `calendar/` |
-| **[Alarms](alarms/)** | Alarm clock and timer: rings over the lock screen, volume ramp, snooze | ✅ in `alarms/` |
+| **[Teslakey](teslakey/)** | BLE phone key for a Tesla: pair, drive, unlock/lock (Tesla's vehicle-command protocol) | ✅ in `teslakey/` |
 | **[Weather](weather/)** | Open-Meteo forecast for your location; feeds the weather on Bold's faces | ✅ in `weather/` |
-| **[Maps](maps/)** | OpenStreetMap tiles, own position, place search (Nominatim), saved places | ✅ in `maps/` |
-| **[Codes](codes/)** | 2FA (TOTP/HOTP), Keystore-encrypted, import from otpauth links or Google Authenticator export | ✅ in `codes/` |
-| **[Dock](dock/)** | On-demand web server on the phone: upload music, edit radio stations, add 2FA codes, arrange the launcher | ✅ in `dock/` |
+
+Rows marked ↳ belong to the app above them: a server it talks to, or a helper that works with it.
 
 Each app is our own work. They share a small UI layer, [`ui/`](ui/)
 (`com.repunkt.ui.Ui`), that draws the MP02's keypad-menu style.
